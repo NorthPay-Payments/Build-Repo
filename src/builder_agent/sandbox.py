@@ -1,0 +1,170 @@
+"""Temporary local Git workspace used to test and export agent changes."""
+
+from __future__ import annotations
+
+import subprocess
+import tempfile
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class CommandResult:
+    command: tuple[str, ...]
+    exit_code: int
+    output: str
+
+    @property
+    def passed(self) -> bool:
+        return self.exit_code == 0
+
+
+class LocalSandbox:
+    """Clone a local repository, work on a safe branch, and export a patch."""
+
+    def __init__(
+        self,
+        repo_path: str | Path,
+        branch: str,
+        base: str,
+        run_id: str,
+        lint_command: Sequence[str] = ("ruff", "check", "."),
+        test_command: Sequence[str] = ("pytest", "-q"),
+    ) -> None:
+        self.repo_path = Path(repo_path).resolve()
+        self.branch = branch
+        self.base = base
+        self.run_id = run_id
+        self.commands = (tuple(lint_command), tuple(test_command))
+        self._temporary_directory: tempfile.TemporaryDirectory | None = None
+        self.worktree: Path | None = None
+
+    def __enter__(self) -> LocalSandbox:
+        if not self.repo_path.is_dir():
+            raise RuntimeError(f"Repository path does not exist: {self.repo_path}")
+        self._temporary_directory = tempfile.TemporaryDirectory(prefix="builder-agent-")
+        self.worktree = Path(self._temporary_directory.name) / "repository"
+        try:
+            clone = subprocess.run(
+                [
+                    "git",
+                    "clone",
+                    "--quiet",
+                    "--no-hardlinks",
+                    "--no-checkout",
+                    str(self.repo_path),
+                    str(self.worktree),
+                ],
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            if clone.returncode:
+                raise RuntimeError(f"Could not clone local repository: {clone.stderr.strip()}")
+            self._git("check-ref-format", "--branch", self.branch)
+            self._git("checkout", "--quiet", "-b", self.branch, self.base)
+        except Exception:
+            self.close()
+            raise
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback) -> None:
+        del exc_type, exc_value, traceback
+        self.close()
+
+    def close(self) -> None:
+        if self._temporary_directory is not None:
+            self._temporary_directory.cleanup()
+            self._temporary_directory = None
+            self.worktree = None
+
+    def _git(self, *args: str, input_text: str | None = None) -> str:
+        if self.worktree is None:
+            raise RuntimeError("Sandbox has not been initialized.")
+        result = subprocess.run(
+            ["git", *args],
+            cwd=self.worktree,
+            input=input_text,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode:
+            raise RuntimeError(result.stderr.strip() or f"git {' '.join(args)} failed")
+        return result.stdout
+
+    def apply_patch(self, patch: str) -> None:
+        if patch:
+            self._git("apply", "--whitespace=nowarn", "-", input_text=patch)
+
+    def run_checks(self) -> list[CommandResult]:
+        if self.worktree is None:
+            raise RuntimeError("Sandbox has not been initialized.")
+        results = []
+        for command in self.commands:
+            try:
+                completed = subprocess.run(
+                    list(command),
+                    cwd=self.worktree,
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+                output = completed.stdout + completed.stderr
+                results.append(CommandResult(command, completed.returncode, output))
+            except FileNotFoundError as error:
+                results.append(CommandResult(command, 127, str(error)))
+        return results
+
+    def modified_paths(self) -> list[str]:
+        tracked = self._git("diff", "--name-only", "-z", self.base).split("\0")
+        untracked = self._git("ls-files", "--others", "--exclude-standard", "-z").split("\0")
+        return sorted({path for path in tracked + untracked if path})
+
+    def file_changes(self, paths: list[str]) -> dict[str, tuple[str, str]]:
+        if self.worktree is None:
+            raise RuntimeError("Sandbox has not been initialized.")
+        root = self.worktree.resolve()
+        changes = {}
+        for relative_path in paths:
+            current_path = (root / relative_path).resolve()
+            if not current_path.is_relative_to(root):
+                raise RuntimeError(f"Modified path escapes sandbox: {relative_path}")
+            try:
+                current = current_path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                current = ""
+            previous_result = subprocess.run(
+                ["git", "show", f"{self.base}:{relative_path}"],
+                cwd=root,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            previous = previous_result.stdout if previous_result.returncode == 0 else ""
+            changes[relative_path] = (previous, current)
+        return changes
+
+    def commit(self, message: str) -> str:
+        self._git("config", "user.name", "NorthPay Builder Agent")
+        self._git("config", "user.email", "builder-agent@northpay.invalid")
+        self._git("add", "--all")
+        status = subprocess.run(
+            ["git", "diff", "--cached", "--quiet"],
+            cwd=self.worktree,
+            check=False,
+        )
+        if status.returncode == 0:
+            raise RuntimeError("No changes to commit.")
+        if status.returncode != 1:
+            raise RuntimeError("Could not inspect staged changes.")
+        self._git("commit", "--quiet", "-m", message)
+        return self._git("rev-parse", "HEAD").strip()
+
+    def export_patch(self, destination: str | Path) -> Path:
+        patch = self._git("diff", "--binary", f"{self.base}...HEAD")
+        target = Path(destination)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(patch, encoding="utf-8")
+        return target

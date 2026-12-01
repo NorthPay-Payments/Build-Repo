@@ -1,0 +1,32 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-101",
+  "task_id": "t-101",
+  "agent": "builder",
+  "type": "implement_task",
+  "inputs": {
+    "ticket_id": "NP-101",
+    "task_spec": {
+      "id": "NP-101",
+      "title": "Validate refund requests",
+      "acceptance": [
+        "Reject refund amounts that are zero or negative.",
+        "Reject refund amounts greater than the original payment amount.",
+        "Accept a positive refund amount no greater than the original payment amount."
+      ]
+    },
+    "repo_ref": {
+      "branch": "feature/np-101-refund-validation",
+      "base": "main"
+    }
+  },
+  "constraints": {
+    "max_iterations": 3,
+    "no_new_dependencies": true,
+    "allowed_paths": ["src/northpay/", "tests/"]
+  },
+  "budget": {
+    "max_tokens": 4000,
+    "max_seconds": 180
+  }
+}
