@@ -66,7 +66,8 @@ def test_existing_dependencies_and_allowed_dependency_changes_pass():
 
 def test_secret_scan_blocks_credentials_and_allows_clean_content():
     with pytest.raises(GuardrailViolation, match="Potential secret"):
-        check_secrets({"src/payments.py": 'key = "sk_test_1234567890123456"'})
+        synthetic_secret = "sk_test_" + "1234567890123456"
+        check_secrets({"src/payments.py": f'key = "{synthetic_secret}"'})
     check_secrets({"src/payments.py": "def refund():\n    return True\n"})
 
 

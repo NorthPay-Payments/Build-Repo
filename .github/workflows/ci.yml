@@ -36,4 +36,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - name: Run Gitleaks CLI
+        uses: docker://ghcr.io/gitleaks/gitleaks:v8.24.2
+        with:
+          args: git --redact --verbose /github/workspace
