@@ -1,0 +1,25 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-101",
+  "task_id": "t-101",
+  "agent": "builder",
+  "status": "succeeded",
+  "outputs": {
+    "branch": "feature/np-101-refund-validation",
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "summary": "Added deterministic validation for refund amounts.",
+    "assumptions": []
+  },
+  "artifacts": [
+    {
+      "type": "patch",
+      "uri": "sandbox_runs/run-101/patch.diff"
+    }
+  ],
+  "metrics": {
+    "iterations": 1,
+    "tokens": 120,
+    "seconds": 2.4
+  },
+  "errors": []
+}

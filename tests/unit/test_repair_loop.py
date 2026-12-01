@@ -1,0 +1,123 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from builder_agent.agent import BuilderAgent
+from builder_agent.contracts import validate_task_envelope
+from builder_agent.llm_client import GenerationResponse, MockLLMClient
+
+ROOT = Path(__file__).resolve().parents[2]
+TASK_TEMPLATE = json.loads((ROOT / "fixtures/np-101-task.json").read_text())
+FIXING_PATCH = """\
+diff --git a/src/northpay/refunds.py b/src/northpay/refunds.py
+index 5ecf2d4..23aef0c 100644
+--- a/src/northpay/refunds.py
++++ b/src/northpay/refunds.py
+@@ -1,2 +1,2 @@
+ def validate_refund(amount, original_amount):
+-    return 0 < amount < original_amount
++    return 0 < amount <= original_amount
+"""
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True)
+
+
+def _repository(tmp_path: Path) -> Path:
+    repo = tmp_path / "payments"
+    repo.mkdir()
+    _git(repo, "init", "-b", "main")
+    _git(repo, "config", "user.name", "Test")
+    _git(repo, "config", "user.email", "test@example.invalid")
+    source = repo / "src/northpay/refunds.py"
+    source.parent.mkdir(parents=True)
+    source.write_text(
+        "def validate_refund(amount, original_amount):\n    return 0 < amount < original_amount\n"
+    )
+    test_file = repo / "tests/test_refunds.py"
+    test_file.parent.mkdir()
+    test_file.write_text(
+        "import sys\n"
+        "sys.path.insert(0, 'src')\n"
+        "from northpay.refunds import validate_refund\n"
+        "\n"
+        "def test_refund_boundaries():\n"
+        "    assert not validate_refund(0, 100)\n"
+        "    assert not validate_refund(-1, 100)\n"
+        "    assert not validate_refund(101, 100)\n"
+        "    assert validate_refund(100, 100)\n"
+    )
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", "Add initial refund implementation")
+    return repo
+
+
+def _task(max_iterations: int = 3) -> dict:
+    payload = json.loads(json.dumps(TASK_TEMPLATE))
+    payload["constraints"]["max_iterations"] = max_iterations
+    return payload
+
+
+def test_agent_repairs_failing_tests_and_succeeds(tmp_path):
+    repo = _repository(tmp_path)
+    client = MockLLMClient(
+        [
+            GenerationResponse(patch="", tokens=2),
+            GenerationResponse(patch=FIXING_PATCH, tokens=3),
+        ]
+    )
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        lint_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-m", "pytest", "-q"),
+    )
+
+    result = agent.run(validate_task_envelope(_task()))
+
+    assert result.status == "succeeded"
+    assert result.metrics.iterations == 2
+    assert client.calls == 2
+    assert result.outputs.commit
+    assert (repo / result.artifacts[0].uri).is_file()
+
+
+def test_agent_stops_when_iteration_cap_is_exhausted(tmp_path):
+    repo = _repository(tmp_path)
+    client = MockLLMClient(
+        [GenerationResponse(patch="", tokens=1), GenerationResponse(patch="", tokens=1)]
+    )
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        lint_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-m", "pytest", "-q"),
+    )
+
+    result = agent.run(validate_task_envelope(_task(max_iterations=2)))
+
+    assert result.status == "failed"
+    assert result.metrics.iterations == 2
+    assert client.calls == 2
+    assert "iteration limit" in result.outputs.summary
+
+
+def test_agent_turns_budget_breach_into_guardrail_status(tmp_path):
+    repo = _repository(tmp_path)
+    payload = _task()
+    payload["budget"]["max_tokens"] = 1
+    client = MockLLMClient([GenerationResponse(patch="", tokens=2)])
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        lint_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-m", "pytest", "-q"),
+    )
+
+    result = agent.run(validate_task_envelope(payload))
+
+    assert result.status == "blocked_by_guardrail"
+    assert client.calls == 1
+    assert result.metrics.iterations == 1
