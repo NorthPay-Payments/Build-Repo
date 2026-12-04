@@ -33,7 +33,7 @@ Template:
 | Field | Kimberly Modeste |
 |---|---|
 | Entry # / date | 2 / Nov 20, 2026 |
-| Tool, model, mode |         |
+| Tool, model, mode |    ChatGPT     |
 | Slice | E0.3 – Establish the GitHub Project and Backlog |
 | Development stage | Project planning |
 | Prompt (verbatim or summarized) | Generate user stories, descriptions, and acceptance criteria for the Builder Agent's four primary epics: repository and sandbox tooling, code generation for one task, self-check and repair loop, and scope and diff controls. Follow the Builder Agent's mission, inputs, outputs, and core capabilities specified in the capstone assignment. |
@@ -48,7 +48,7 @@ Template:
 | Field | Kimberly Modeste |
 |---|---|
 | Entry # / date | 3 / Nov 30, 2026 |
-| Tool, model, mode |       |
+| Tool, model, mode |   ChatGPT    |
 | Slice | Quality Assurance and Evaluation |
 | Development stage | Project planning |
 | Prompt (verbatim or summarized) | Please generate some user stories for my quality lead to work on. |
@@ -63,7 +63,7 @@ Template:
 | Field | Fernando Garcia Toro |
 |---|---|
 | Entry # / date | 4 / Nov 30, 2026 |
-| Tool, model, mode |      |
+| Tool, model, mode |   ChatGPT   |
 | Slice | E0.6 – Initialize Team Repository |
 | Development stage | Project initialization and architecture |
 | Prompt (verbatim or summarized) | Initialize the Team 2 Builder Agent repository using Python 3.11+ and a contract-first, mock-first architecture. Generate the repository structure, Contract V0.1 schemas, deterministic guardrails, sandbox tooling, mock LLM client, repair loop, CLI harness, test fixtures, automated tests, CI pipeline, README, and architecture documentation. Run Ruff and pytest to verify the generated implementation. |
@@ -78,7 +78,7 @@ Template:
 | Field | Selina Serat |
 |---|---|
 | Entry # / date | 5 / Nov 30, 2026 |
-| Tool, model, mode |        |
+| Tool, model, mode |   ChatGPT     |
 | Slice | Definition of Done |
 | Development stage | Quality planning |
 | Prompt (verbatim or summarized) | Create a concise Definition of Done for the Builder Team covering acceptance criteria, scope restrictions, automated checks, meaningful tests, teammate review, required outputs, documentation, and AI usage logging. Specify that unresolved implementation failures mean a task is not complete, even when the Builder correctly stops and reports them. Use approximately six Markdown checklist items and name the file DEFINITION_OF_DONE.md. |
@@ -93,7 +93,7 @@ Template:
 | Field | Selina Serat |
 |---|---|
 | Entry # / date | 6 / Dec 2, 2026 |
-| Tool, model, mode |        |
+| Tool, model, mode |    ChatGPT    |
 | Slice | E0.4 – Create V0.1 Contract |
 | Development stage | Design and architecture |
 | Prompt (verbatim or summarized) | Create a Builder Agent Interface Contract V0.1 for review with the Orchestration team. Define the required input and output fields, data types, validation rules, Builder responsibilities, acceptance criteria, repository references, execution constraints, budgets, artifacts, metrics, and errors. Explain the four result statuses and provide illustrative JSON request and response examples. Include contract-testing requirements and decisions that need cross-team agreement before freezing V1.0. |
