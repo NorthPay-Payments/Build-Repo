@@ -1,6 +1,6 @@
 # Builder Agent Interface Contract
 
-**Version: 0.1 — Draft for agreement with Team 4**
+**Version: 1.0 - Approved by other teams**
 
 ## Purpose
 
