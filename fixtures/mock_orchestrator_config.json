@@ -1,0 +1,14 @@
+{
+  "repo_path": "./sandbox/northpay-starter",
+  "human_plan_approval": {
+    "approved": true,
+    "approved_by": "instructor-reviewer",
+    "approved_at": "2026-03-01T14:30:00Z",
+    "plan_id": "plan-np-101-v1"
+  },
+  "approved_dependencies": [],
+  "check_commands": [
+    "ruff check .",
+    "pytest -q"
+  ]
+}

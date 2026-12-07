@@ -1,0 +1,97 @@
+{
+  "unknown_planner_field": {
+    "contract_version": "0.1",
+    "run_id": "run-0010",
+    "task_id": "t-001",
+    "agent": "builder",
+    "type": "implement_task",
+    "inputs": {
+      "ticket_id": "NP-101",
+      "task_spec": {
+        "id": "T2.1",
+        "title": "Add partial refund validation",
+        "story_points": 3,
+        "acceptance": [
+          "WHEN a refund exceeds captured amount, THE SYSTEM SHALL return 422."
+        ]
+      },
+      "repo_ref": {
+        "branch": "np-101/refunds",
+        "base": "main"
+      }
+    },
+    "constraints": {
+      "max_iterations": 3,
+      "no_new_dependencies": true,
+      "allowed_paths": [
+        "src/",
+        "tests/"
+      ]
+    },
+    "budget": {
+      "max_tokens": 60000,
+      "max_seconds": 300
+    }
+  },
+  "unsupported_version_and_wrong_agent": {
+    "contract_version": "0.9",
+    "run_id": "run-0010",
+    "task_id": "t-002",
+    "agent": "planner",
+    "type": "implement_task",
+    "inputs": {
+      "ticket_id": "NP-101",
+      "task_spec": {
+        "id": "T2.1",
+        "title": "Add partial refund validation",
+        "acceptance": [
+          "WHEN a refund exceeds captured amount, THE SYSTEM SHALL return 422."
+        ]
+      },
+      "repo_ref": {
+        "branch": "np-101/refunds",
+        "base": "main"
+      }
+    },
+    "constraints": {
+      "max_iterations": 3,
+      "no_new_dependencies": true,
+      "allowed_paths": [
+        "src/",
+        "tests/"
+      ]
+    },
+    "budget": {
+      "max_tokens": 60000,
+      "max_seconds": 300
+    }
+  },
+  "invalid_constraints_and_empty_acceptance": {
+    "contract_version": "0.1",
+    "run_id": "run-0010",
+    "task_id": "t-003",
+    "agent": "builder",
+    "type": "implement_task",
+    "inputs": {
+      "ticket_id": "NP-101",
+      "task_spec": {
+        "id": "T2.1",
+        "title": "Add partial refund validation",
+        "acceptance": []
+      },
+      "repo_ref": {
+        "branch": "main",
+        "base": "main"
+      }
+    },
+    "constraints": {
+      "max_iterations": -1,
+      "no_new_dependencies": true,
+      "allowed_paths": []
+    },
+    "budget": {
+      "max_tokens": 0,
+      "max_seconds": -10
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-003",
+  "agent": "builder",
+  "type": "implement_task",
+  "inputs": {
+    "ticket_id": "NP-101",
+    "task_spec": {
+      "id": "T2.1",
+      "title": "Add partial refund validation",
+      "acceptance": [
+        "WHEN a refund request amount is less than or equal to the captured amount minus earlier refunds, THE SYSTEM SHALL create the refund record and return HTTP 201.",
+        "WHEN a refund exceeds the captured amount minus earlier refunds, THE SYSTEM SHALL reject the request and return HTTP 422.",
+        "WHEN a refund request amount is less than or equal to zero, THE SYSTEM SHALL return HTTP 400."
+      ]
+    },
+    "repo_ref": {
+      "branch": "np-101/refunds",
+      "base": "main"
+    }
+  },
+  "constraints": {
+    "max_iterations": 3,
+    "no_new_dependencies": true,
+    "allowed_paths": [
+      "src/",
+      "tests/"
+    ]
+  },
+  "budget": {
+    "max_tokens": 60000,
+    "max_seconds": 300
+  }
+}

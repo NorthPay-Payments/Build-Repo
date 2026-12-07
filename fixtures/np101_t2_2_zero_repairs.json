@@ -1,0 +1,34 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-004",
+  "agent": "builder",
+  "type": "implement_task",
+  "inputs": {
+    "ticket_id": "NP-101",
+    "task_spec": {
+      "id": "T2.2",
+      "title": "Return remaining refundable balance on charge lookup",
+      "acceptance": [
+        "WHEN a client requests a captured charge with one or more completed partial refunds, THE SYSTEM SHALL include a remaining_refundable_amount field equal to captured_amount minus the sum of completed refunds.",
+        "WHEN a charge has no refunds, THE SYSTEM SHALL return remaining_refundable_amount equal to captured_amount."
+      ]
+    },
+    "repo_ref": {
+      "branch": "np-101/refund-balance",
+      "base": "main"
+    }
+  },
+  "constraints": {
+    "max_iterations": 0,
+    "no_new_dependencies": true,
+    "allowed_paths": [
+      "src/northpay/charges.py",
+      "tests/unit/"
+    ]
+  },
+  "budget": {
+    "max_tokens": 25000,
+    "max_seconds": 120.5
+  }
+}
