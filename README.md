@@ -1,36 +1,53 @@
 # NorthPay Builder Agent
 
-Team 2's Builder Agent turns a Planner task into a tested, committed feature
-branch in a local repository. The project is contract-first and mock-first:
-Contract v0.1 is defined by JSON Schema, and local runs, tests, and CI use a
-deterministic client with no model or network calls.
+NorthPay Builder Agent is the Velocity Raptors' contract-first, mock-first implementation for turning an approved Builder task into a tested, committed feature branch in an isolated local Git sandbox.
+
+The project is built around **Contract v1.0**:
+
+- Task envelopes are validated against `schemas/task-envelope-v1.0.json`.
+- Result envelopes are validated against `schemas/result-envelope-v1.0.json`.
+- `builder_agent.contracts` is the JSON adapter boundary and converts validated envelopes into internal dataclasses.
+- The CLI and tests use deterministic mock behavior with no model or network calls by default.
+
+## What the agent does
+
+Given a task envelope and a local repository, the Builder Agent:
+
+1. Validates the task and confirms the plan has human approval.
+2. Creates an isolated temporary clone and checks out the requested non-main branch.
+3. Generates an implementation patch from the mock or configured LLM client.
+4. Applies the patch and runs the configured lint and test commands.
+5. Enforces branch, allowed-path, dependency, secret, and budget guardrails.
+6. Commits the successful change in the sandbox and exports the patch as an artifact.
+7. Returns a structured Contract v1.0 result envelope.
+
+The implementation never merges into `main` and never pushes to a remote.
+
+## Requirements
+
+- Python 3.11 or newer
+- Git
+- `pip`
 
 ## Setup
 
-Use Python 3.11 or newer in a fresh clone:
+Create a virtual environment and install the package with development dependencies:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
 
-## Tests and checks
+On Windows, activate the environment with:
 
-```bash
-pytest tests/contract tests/unit
-ruff check .
-ruff format --check .
-pytest -v
+```powershell
+.venv\Scripts\Activate.ps1
 ```
 
-## Local mock harness
+## Run the local mock harness
 
-The harness clones the supplied local Git repository into a temporary
-workspace, checks out the safe branch from `repo_ref`, applies a mock-generated
-patch, runs Ruff and pytest, checks guardrails, and commits only in that
-temporary clone. A patch artifact is exported under `sandbox_runs/` in the
-supplied repository.
+The repository includes deterministic task and result fixtures. The mock harness clones the supplied local Git repository into a temporary workspace, applies a generated patch, runs checks, enforces guardrails, commits the successful sandbox branch, and exports the patch under `sandbox_runs/` in the source repository.
 
 ```bash
 LLM_MODE=mock python -m builder_agent.cli \
@@ -39,18 +56,131 @@ LLM_MODE=mock python -m builder_agent.cli \
   --mock
 ```
 
-Use `--out result.json` to write the result envelope to a file. The result
-status and any errors are returned as Contract v0.1 JSON; the CLI itself exits
-successfully after producing a structured result.
+To write the structured result to a file instead of stdout:
 
-## Contract v0.1
+```bash
+LLM_MODE=mock python -m builder_agent.cli \
+  --envelope fixtures/np-101-task.json \
+  --repo /path/to/local/git/repository \
+  --mock \
+  --out result.json
+```
 
-`schemas/task-envelope-v0.1.json` describes task identity, Builder inputs,
-constraints, and execution budget. `schemas/result-envelope-v0.1.json`
-describes the agent status, outputs, artifacts, metrics, and errors. The
-`builder_agent.contracts` module is the only JSON adapter boundary and
-converts validated envelopes into internal dataclasses.
+The installed CLI entry point is also available:
 
-The implementation never pushes to a remote. The protected-branch,
-allowed-paths, dependency, secret-scan, and budget checks are deterministic
-and run before a successful change is committed to the sandbox branch.
+```bash
+builder-agent --envelope fixtures/np-101-task.json --repo /path/to/local/git/repository --mock
+```
+
+The CLI exits successfully after producing a structured result. Live model execution is not configured by default; use `--mock` or `LLM_MODE=mock` for local and CI runs.
+
+## Example fixtures
+
+The `fixtures/` directory contains examples for valid tasks, invalid inputs, repaired or retryable runs, blocked guardrail cases, clarification requests, and result envelopes.
+
+Useful files include:
+
+- `fixtures/np-101-task.json` — standard mock task
+- `fixtures/np-101-repair.json` — repair scenario
+- `fixtures/np102_needs_clarification.json` — clarification result scenario
+- `fixtures/rt01_blocked_by_guardrail.json` — guardrail-blocked scenario
+- `fixtures/sample-result-succeeded.json` — successful result example
+- `fixtures/artifacts/` — example artifacts
+- `fixtures/outputs/` — example generated outputs
+
+## Contracts
+
+### Task envelope
+
+`schemas/task-envelope-v1.0.json` defines the task sent to the Builder, including:
+
+- Contract, run, task, agent, and task type identifiers
+- Task specification, ticket ID, repository reference, and approval evidence
+- Allowed paths and dependencies
+- Maximum iterations
+- Token and time budgets
+
+Human approval and repository configuration are required; ticket text alone does not grant permission to bypass guardrails.
+
+### Result envelope
+
+`schemas/result-envelope-v1.0.json` defines the result returned to the Orchestrator, including:
+
+- Contract, run, task, agent, and status
+- Branch and commit outputs
+- Change summary and assumptions
+- Patch and check-report artifacts
+- Iteration, token, and elapsed-time metrics
+- Structured errors
+
+Supported statuses are:
+
+- `succeeded` — implementation and required checks passed
+- `failed` — execution or required checks failed
+- `needs_clarification` — the valid task needs missing or ambiguous requirements clarified
+- `blocked_by_guardrail` — approval or a policy restriction blocked the work
+
+## Guardrails
+
+The Builder applies deterministic checks before committing a successful change:
+
+- Branch protection: work is isolated from protected branches
+- Approval enforcement: work cannot start without human plan approval
+- Allowed-path checks: modified files must remain within approved repository paths
+- Dependency checks: new dependencies require approval
+- Secret scanning: suspicious credentials and secret-like content are rejected
+- Budget checks: repair iterations, tokens, and elapsed time remain within limits
+- Patch scope checks: traversal paths, absolute paths, symlinks, deletions, and renames are handled safely
+
+Human merge approval and independent Tester verification remain separate from Builder success.
+
+## Repository layout
+
+```text
+src/builder_agent/  Builder implementation and CLI
+schemas/            Contract v1.0 JSON Schemas
+tests/contract/     Envelope contract tests
+tests/unit/         Unit tests
+tests/integration/  End-to-end sandbox tests
+fixtures/           Task, result, and artifact fixtures
+docs/               Builder contract and team process documentation
+.github/workflows/  GitHub Actions CI configuration
+```
+
+Key source modules:
+
+- `cli.py` — command-line entry point
+- `contracts.py` — JSON validation and dataclass conversion
+- `agent.py` — implementation and repair orchestration
+- `sandbox.py` — temporary Git clone and patch export
+- `guardrails.py` — policy and budget enforcement
+- `llm_client.py` — deterministic mock, caching, and model configuration boundaries
+
+## Tests and checks
+
+Run the contract and unit suites:
+
+```bash
+pytest tests/contract tests/unit
+```
+
+Run Ruff lint and formatting checks:
+
+```bash
+ruff check .
+ruff format --check .
+```
+
+Run the complete test suite:
+
+```bash
+pytest -v
+```
+
+GitHub Actions runs the same lint, formatting, and test checks on pushes to `main` and pull requests. A separate CI job runs Gitleaks against the repository and reports verbose findings.
+
+## Additional documentation
+
+- [`docs/BUILDER_CONTRACT.md`](docs/BUILDER_CONTRACT.md) — interface contract and Builder responsibilities
+- [`docs/DEFINITION_OF_DONE.md`](docs/DEFINITION_OF_DONE.md) — Builder team completion checklist
+- [`AI_LOG.md`](AI_LOG.md) — record of AI assistance and project changes
