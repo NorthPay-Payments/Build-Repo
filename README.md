@@ -74,6 +74,19 @@ builder-agent --envelope fixtures/np-101-task.json --repo /path/to/local/git/rep
 
 The CLI exits successfully after producing a structured result. Live model execution is not configured by default; use `--mock` or `LLM_MODE=mock` for local and CI runs.
 
+## Inspect a repository
+
+Use the read-only inspector to print a brief overview of a local repository's
+languages, frameworks and dependencies, important files and directories, tests,
+lint configuration, and project documentation:
+
+```bash
+repo-inspector --repo /path/to/local/git/repository
+```
+
+The inspector only reads repository files and prints its report to standard
+output; it does not modify the inspected repository.
+
 ## Example fixtures
 
 The `fixtures/` directory contains examples for valid tasks, invalid inputs, repaired or retryable runs, blocked guardrail cases, clarification requests, and result envelopes.
