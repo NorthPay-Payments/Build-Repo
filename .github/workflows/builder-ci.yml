@@ -1,0 +1,31 @@
+name: builder-ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests eval scripts
+      - run: pytest --cov=planner --cov-report=term
+        env: { PLANNER_LLM: mock }
+      - run: python -m eval.run_eval
+        env: { PLANNER_LLM: mock }
+      # gitleaks-action needs a paid licence for organisation repos, so run the free CLI.
+      # Pinned version, checked against the release's own checksums.
+      - name: Secret scan (gitleaks CLI)
+        env: { GITLEAKS_VERSION: "8.24.2" }
+        run: |
+          base=https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}
+          tgz=gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "$base/$tgz"
+          curl -sSfLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          tar -xzf "$tgz" gitleaks
+          ./gitleaks git --redact --verbose "$GITHUB_WORKSPACE"
