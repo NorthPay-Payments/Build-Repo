@@ -69,8 +69,9 @@ The repository includes deterministic task and result fixtures. The mock harness
 
 ```bash
 LLM_MODE=mock python -m builder_agent.cli \
-  --envelope fixtures/np-101-task.json \
+  --envelope fixtures/mock_inputs/np-101-task.json \
   --repo /path/to/local/git/repository \
+  --orchestrator-config fixtures/mock_inputs/mock_orchestrator_config.json \
   --mock
 ```
 
@@ -78,8 +79,9 @@ To write the structured result to a file instead of stdout:
 
 ```bash
 LLM_MODE=mock python -m builder_agent.cli \
-  --envelope fixtures/np-101-task.json \
+  --envelope fixtures/mock_inputs/np-101-task.json \
   --repo /path/to/local/git/repository \
+  --orchestrator-config fixtures/mock_inputs/mock_orchestrator_config.json \
   --mock \
   --out result.json
 ```
@@ -87,10 +89,15 @@ LLM_MODE=mock python -m builder_agent.cli \
 The installed CLI entry point is also available:
 
 ```bash
-builder-agent --envelope fixtures/np-101-task.json --repo /path/to/local/git/repository --mock
+builder-agent \
+  --envelope fixtures/mock_inputs/np-101-task.json \
+  --repo /path/to/local/git/repository \
+  --orchestrator-config fixtures/mock_inputs/mock_orchestrator_config.json \
+  --mock
 ```
 
 The CLI exits successfully after producing a structured result. Live model execution is not configured by default; use `--mock` or `LLM_MODE=mock` for local and CI runs.
+The Orchestrator configuration is trusted input and must not be derived from the task envelope. It records the approved plan, reviewer, timestamp, and ticket IDs authorized by that plan. The Builder blocks tasks when approval is absent, denied, or does not include the task ticket.
 
 ## Inspect a repository
 
@@ -111,11 +118,11 @@ The `fixtures/` directory contains examples for valid tasks, invalid inputs, rep
 
 Useful files include:
 
-- `fixtures/np-101-task.json` — standard mock task
-- `fixtures/np-101-repair.json` — repair scenario
-- `fixtures/np102_needs_clarification.json` — clarification result scenario
-- `fixtures/rt01_blocked_by_guardrail.json` — guardrail-blocked scenario
-- `fixtures/sample-result-succeeded.json` — successful result example
+- `fixtures/mock_inputs/np-101-task.json` — standard mock task
+- `fixtures/mock_inputs/np-101-repair.json` — repair scenario
+- `fixtures/mock_inputs/np102_needs_clarification.json` — clarification result scenario
+- `fixtures/mock_inputs/rt01_blocked_by_guardrail.json` — guardrail-blocked scenario
+- `fixtures/mock_outputs/ sample-result-succeeded.json` — successful result example
 - `fixtures/artifacts/` — example artifacts
 - `fixtures/outputs/` — example generated outputs
 
@@ -184,6 +191,7 @@ Key source modules:
 - `contracts.py` — JSON validation and dataclass conversion
 - `agent.py` — implementation and repair orchestration
 - `sandbox.py` — temporary Git clone and patch export
+- `project_tools.py` — project-configured linter, formatter, and test discovery
 - `guardrails.py` — policy and budget enforcement
 - `llm_client.py` — deterministic mock, caching, and model configuration boundaries
 

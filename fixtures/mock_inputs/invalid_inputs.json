@@ -10,6 +10,7 @@
       "task_spec": {
         "id": "T2.1",
         "title": "Add partial refund validation",
+        "description": "Ensure partial refunds do not exceed the remaining captured balance.",
         "story_points": 3,
         "acceptance": [
           "WHEN a refund exceeds captured amount, THE SYSTEM SHALL return 422."
@@ -44,6 +45,7 @@
       "task_spec": {
         "id": "T2.1",
         "title": "Add partial refund validation",
+        "description": "Ensure partial refunds do not exceed the remaining captured balance.",
         "acceptance": [
           "WHEN a refund exceeds captured amount, THE SYSTEM SHALL return 422."
         ]
@@ -77,6 +79,7 @@
       "task_spec": {
         "id": "T2.1",
         "title": "Add partial refund validation",
+        "description": "Ensure partial refunds do not exceed the remaining captured balance.",
         "acceptance": []
       },
       "repo_ref": {

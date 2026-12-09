@@ -29,11 +29,16 @@
         "task_spec": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["id", "title", "acceptance"],
+          "required": ["id", "title", "description", "acceptance"],
           "properties": {
             "id": { "type": "string", "minLength": 1 },
             "title": { "type": "string", "minLength": 1 },
-            "acceptance": { "type": "array", "items": { "type": "string" } }
+            "description": { "type": "string", "minLength": 1 },
+            "acceptance": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 1 }
+            }
           }
         },
         "repo_ref": {
@@ -78,10 +83,15 @@
     "constraints": {
       "type": "object",
       "additionalProperties": false,
+      "required": ["allowed_paths"],
       "properties": {
-        "max_iterations": { "type": "integer", "minimum": 1, "default": 3 },
+        "max_iterations": { "type": "integer", "minimum": 0, "default": 3 },
         "no_new_dependencies": { "type": "boolean", "default": true },
-        "allowed_paths": { "type": "array", "items": { "type": "string" } }
+        "allowed_paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        }
       }
     },
     "budget": {

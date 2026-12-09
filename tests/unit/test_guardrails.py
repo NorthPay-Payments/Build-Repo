@@ -7,6 +7,7 @@ from builder_agent.guardrails import (
     check_dependency_changes,
     check_secrets,
     check_target_branch,
+    validate_allowed_path_patterns,
 )
 
 
@@ -19,6 +20,14 @@ def test_protected_branch_is_blocked():
 
 def test_feature_branch_is_allowed():
     check_target_branch("feature/refund-validation")
+
+
+def test_task_path_scope_rejects_empty_and_escaping_patterns():
+    with pytest.raises(GuardrailViolation, match="must not be empty"):
+        validate_allowed_path_patterns([])
+    with pytest.raises(GuardrailViolation, match="Unsafe"):
+        validate_allowed_path_patterns(["src/", "../outside/"])
+    validate_allowed_path_patterns(["src/", "tests/**/*.py"])
 
 
 def test_allowed_paths_support_directory_prefixes_and_globs():

@@ -8,6 +8,7 @@ import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from builder_agent.approval import ApprovalContext, verify_task_approval
 from builder_agent.contracts import (
     Artifact,
     Metrics,
@@ -23,6 +24,7 @@ from builder_agent.guardrails import (
     check_dependency_changes,
     check_secrets,
     check_target_branch,
+    validate_allowed_path_patterns,
 )
 from builder_agent.llm_client import GenerationResponse, LLMClient
 from builder_agent.project_tools import discover_project_tools
@@ -39,12 +41,14 @@ class BuilderAgent:
         lint_command: Sequence[str] | None = None,
         test_command: Sequence[str] | None = None,
         format_command: Sequence[str] | None = None,
+        approval_context: ApprovalContext | None = None,
     ) -> None:
         self.llm_client = llm_client
         self.repo_path = Path(repo_path).resolve()
         self.lint_command = tuple(lint_command) if lint_command is not None else None
         self.test_command = tuple(test_command) if test_command is not None else None
         self.format_command = tuple(format_command) if format_command is not None else None
+        self.approval_context = approval_context
         if (
             self.lint_command == ()
             or self.test_command == ()
@@ -84,7 +88,9 @@ class BuilderAgent:
                 raise ValueError(
                     "Builder Agent requires agent='builder' and type='implement_task'."
                 )
+            verify_task_approval(task, self.approval_context)
             check_target_branch(branch)
+            validate_allowed_path_patterns(task.constraints.allowed_paths or [])
             project_tools = discover_project_tools(self.repo_path)
             lint_command = self.lint_command or project_tools.lint_command
             test_command = self.test_command or project_tools.test_command

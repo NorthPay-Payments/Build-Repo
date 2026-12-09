@@ -9,6 +9,7 @@
     "task_spec": {
       "id": "T3.1",
       "title": "Apply merchant fee refund adjustment",
+      "description": "Adjust merchant fees when issuing a partial refund.",
       "acceptance": [
         "WHEN a partial refund is issued, THE SYSTEM SHALL recalculate the merchant fee using the standard adjustment policy.",
         "WHEN the adjusted fee contains fractional cents, THE SYSTEM SHALL round appropriately."

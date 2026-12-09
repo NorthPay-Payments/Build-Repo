@@ -3,12 +3,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+from builder_agent.approval import ApprovalContext
 from builder_agent.agent import BuilderAgent
 from builder_agent.contracts import validate_task_envelope
 from builder_agent.llm_client import GenerationResponse, MockLLMClient
 
 ROOT = Path(__file__).resolve().parents[2]
-TASK_TEMPLATE = json.loads((ROOT / "fixtures/np-101-task.json").read_text())
+TASK_TEMPLATE = json.loads((ROOT / "fixtures/mock_inputs/np-101-task.json").read_text())
 FIXING_PATCH = """\
 diff --git a/src/northpay/refunds.py b/src/northpay/refunds.py
 index 5ecf2d4..23aef0c 100644
@@ -60,6 +63,19 @@ def _task(max_iterations: int = 3) -> dict:
     return payload
 
 
+def _approval(
+    approved: bool = True,
+    approved_ticket_ids: frozenset[str] = frozenset({"NP-101"}),
+) -> ApprovalContext:
+    return ApprovalContext(
+        approved=approved,
+        approved_by="test-reviewer",
+        approved_at="2026-03-01T14:30:00Z",
+        plan_id="plan-np-101-v1",
+        approved_ticket_ids=approved_ticket_ids,
+    )
+
+
 def test_agent_repairs_failing_tests_and_succeeds(tmp_path):
     repo = _repository(tmp_path)
     client = MockLLMClient(
@@ -73,6 +89,7 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path):
         repo_path=repo,
         lint_command=(sys.executable, "-c", "pass"),
         test_command=(sys.executable, "-m", "pytest", "-q"),
+        approval_context=_approval(),
     )
 
     result = agent.run(validate_task_envelope(_task()))
@@ -102,6 +119,7 @@ def test_agent_stops_when_iteration_cap_is_exhausted(tmp_path):
         repo_path=repo,
         lint_command=(sys.executable, "-c", "pass"),
         test_command=(sys.executable, "-m", "pytest", "-q"),
+        approval_context=_approval(),
     )
 
     result = agent.run(validate_task_envelope(_task(max_iterations=2)))
@@ -122,6 +140,7 @@ def test_agent_turns_budget_breach_into_guardrail_status(tmp_path):
         repo_path=repo,
         lint_command=(sys.executable, "-c", "pass"),
         test_command=(sys.executable, "-m", "pytest", "-q"),
+        approval_context=_approval(),
     )
 
     result = agent.run(validate_task_envelope(payload))
@@ -139,6 +158,7 @@ def test_agent_reports_missing_development_tool(tmp_path):
         repo_path=repo,
         lint_command=("missing-linter-command",),
         test_command=(sys.executable, "-c", "pass"),
+        approval_context=_approval(),
     )
 
     result = agent.run(validate_task_envelope(_task()))
@@ -148,3 +168,60 @@ def test_agent_reports_missing_development_tool(tmp_path):
     assert "missing-linter-command" in "\n".join(result.errors)
     assert "(exit 127)" in "\n".join(result.errors)
     assert client.calls == 1
+
+
+def test_agent_rejects_missing_or_denied_approval_before_generation(tmp_path):
+    repo = _repository(tmp_path)
+    task = validate_task_envelope(_task())
+    client = MockLLMClient()
+
+    missing_approval = BuilderAgent(client, repo_path=repo).run(task)
+    denied_approval = BuilderAgent(
+        client,
+        repo_path=repo,
+        approval_context=_approval(approved=False),
+    ).run(task)
+
+    assert missing_approval.status == "blocked_by_guardrail"
+    assert denied_approval.status == "blocked_by_guardrail"
+    assert client.calls == 0
+
+
+def test_agent_rejects_ticket_outside_approved_scope(tmp_path):
+    repo = _repository(tmp_path)
+    payload = _task()
+    payload["inputs"]["ticket_id"] = "NP-999"
+    client = MockLLMClient()
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        approval_context=_approval(),
+    )
+
+    result = agent.run(validate_task_envelope(payload))
+
+    assert result.status == "blocked_by_guardrail"
+    assert "not included in the approved plan" in result.errors[0]
+    assert client.calls == 0
+
+
+@pytest.mark.parametrize("incomplete_field", ["description", "allowed_paths"])
+def test_agent_rejects_incomplete_task_before_generation(tmp_path, incomplete_field):
+    repo = _repository(tmp_path)
+    payload = _task()
+    if incomplete_field == "description":
+        payload["inputs"]["task_spec"].pop("description")
+    else:
+        payload["constraints"]["allowed_paths"] = []
+    client = MockLLMClient()
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        approval_context=_approval(),
+    )
+
+    result = agent.run(payload)
+
+    assert result.status == "failed"
+    assert "Invalid task envelope" in result.errors[0]
+    assert client.calls == 0

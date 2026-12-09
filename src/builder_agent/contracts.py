@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from jsonschema import Draft202012Validator
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 SCHEMA_DIR = Path(__file__).resolve().parents[2] / "schemas"
 
@@ -17,6 +17,7 @@ SCHEMA_DIR = Path(__file__).resolve().parents[2] / "schemas"
 class TaskSpec:
     id: str
     title: str
+    description: str
     acceptance: list[str]
 
 
@@ -113,7 +114,22 @@ class _TaskSpecModel(BaseModel):
 
     id: str
     title: str
+    description: str
     acceptance: list[str]
+
+    @field_validator("id", "title", "description")
+    @classmethod
+    def reject_blank_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be blank")
+        return value
+
+    @field_validator("acceptance")
+    @classmethod
+    def require_acceptance_criteria(cls, value: list[str]) -> list[str]:
+        if not value or any(not item.strip() for item in value):
+            raise ValueError("acceptance must contain non-empty criteria")
+        return value
 
 
 class _RepoRefModel(BaseModel):
@@ -121,6 +137,13 @@ class _RepoRefModel(BaseModel):
 
     branch: str
     base: str
+
+    @field_validator("branch", "base")
+    @classmethod
+    def reject_blank_refs(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be blank")
+        return value
 
 
 class _DefectModel(BaseModel):
@@ -148,13 +171,27 @@ class _InputsModel(BaseModel):
     repo_ref: _RepoRefModel
     repair_context: _RepairContextModel | None = None
 
+    @field_validator("ticket_id")
+    @classmethod
+    def reject_blank_ticket_id(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("ticket_id must not be blank")
+        return value
+
 
 class _ConstraintsModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    max_iterations: int = Field(default=3, ge=1)
+    max_iterations: int = Field(default=3, ge=0)
     no_new_dependencies: bool = True
-    allowed_paths: list[str] = Field(default_factory=list)
+    allowed_paths: list[str] = Field(min_length=1)
+
+    @field_validator("allowed_paths")
+    @classmethod
+    def require_nonblank_allowed_paths(cls, value: list[str]) -> list[str]:
+        if any(not path.strip() for path in value):
+            raise ValueError("allowed_paths must not contain blank paths")
+        return value
 
 
 class _BudgetModel(BaseModel):
@@ -254,6 +291,7 @@ def validate_task_envelope(payload: dict) -> TaskEnvelope:
             task_spec=TaskSpec(
                 id=model.inputs.task_spec.id,
                 title=model.inputs.task_spec.title,
+                description=model.inputs.task_spec.description,
                 acceptance=model.inputs.task_spec.acceptance,
             ),
             repo_ref=RepoRef(

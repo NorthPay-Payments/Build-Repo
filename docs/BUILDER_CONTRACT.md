@@ -22,6 +22,7 @@ All fields shown below are required.
     "task_spec": {
       "id": "T2.1",
       "title": "Add partial refund validation",
+      "description": "Ensure partial refunds do not exceed the remaining captured balance.",
       "acceptance": [
         "WHEN a refund exceeds the captured amount minus earlier refunds, THE SYSTEM SHALL return 422."
       ]
@@ -44,14 +45,21 @@ All fields shown below are required.
 ```
 
 - IDs, title, branch, base, and acceptance criteria are non-empty strings; acceptance is a non-empty array.
+- Task specifications require a non-empty description and at least one non-blank acceptance criterion.
 - Agent and type must equal the values shown. The version must be supported.
 - max_iterations is a non-negative integer: repair attempts after the initial implementation/check cycle. Zero permits no repairs.
 - no_new_dependencies is a boolean. False still requires the approved dependency allow-list.
-- allowed_paths is a non-empty array of repository-relative files or directory prefixes ending in a slash.
+- allowed_paths is required and must be a non-empty array of repository-relative files or directory prefixes.
 - Token and time budgets are positive numbers; the token cap is an integer.
 - Example paths and budgets are illustrative, not fixed project settings.
 
 Repository location, recorded human approval, approved dependencies, and executable check commands come from trusted Orchestrator configuration. Ticket text cannot grant permissions or override these settings.
+
+The trusted Orchestrator configuration must provide `human_plan_approval` with
+`approved`, `approved_by`, an ISO-8601 `approved_at`, `plan_id`, and a non-empty
+`approved_ticket_ids` list. The Builder starts no generation or implementation
+without a valid, granted approval that includes the task's ticket ID. Approval
+information is never accepted from the task envelope itself.
 
 ## Builder responsibilities
 
