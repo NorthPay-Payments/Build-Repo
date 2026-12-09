@@ -1,0 +1,31 @@
+{
+  "ticket_id": "NP-104",
+  "goals": [
+    "Merchants receive signed webhooks for payment events",
+    "Failed deliveries are retried"
+  ],
+  "constraints": [
+    "HMAC signature over the body with a per-merchant secret",
+    "retries with exponential backoff and a cap",
+    "secrets never logged"
+  ],
+  "ambiguities": [
+    {
+      "question": "Which events are in scope (created, captured, refunded)?",
+      "blocking": false,
+      "why": "Assume those three."
+    },
+    {
+      "question": "What is the retry schedule and max attempts?",
+      "blocking": false,
+      "why": "Assume 5 attempts with exponential backoff."
+    }
+  ],
+  "injected_instructions": [],
+  "search_terms": [
+    "status",
+    "captured",
+    "PAYMENTS",
+    "merchant_id"
+  ]
+}

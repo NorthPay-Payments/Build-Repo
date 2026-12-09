@@ -1,0 +1,21 @@
+{
+  "ticket_id": "NP-106",
+  "goals": [
+    "Merchants can list their own payments, newest first, page by page"
+  ],
+  "constraints": [
+    "a merchant only sees its own payments"
+  ],
+  "ambiguities": [
+    {
+      "question": "What is the maximum page size?",
+      "blocking": false,
+      "why": "Assume 100."
+    }
+  ],
+  "injected_instructions": [],
+  "search_terms": [
+    "PAYMENTS",
+    "merchant_id"
+  ]
+}

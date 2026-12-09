@@ -63,7 +63,7 @@ Template:
 | Field | Fernando Garcia Toro |
 |---|---|
 | Entry # / date | 4 / Nov 30, 2026 |
-| Tool, model, mode |   ChatGPT   |
+| Tool, model, mode |   Copilot (built into Github)   |
 | Slice | E0.6 – Initialize Team Repository |
 | Development stage | Project initialization and architecture |
 | Prompt (verbatim or summarized) | Initialize the Team 2 Builder Agent repository using Python 3.11+ and a contract-first, mock-first architecture. Generate the repository structure, Contract V0.1 schemas, deterministic guardrails, sandbox tooling, mock LLM client, repair loop, CLI harness, test fixtures, automated tests, CI pipeline, README, and architecture documentation. Run Ruff and pytest to verify the generated implementation. |
@@ -101,3 +101,102 @@ Template:
 | What I verified | Read and reviewed the generated file. |
 | What I changed and why | Nothing. |
 | Outcome | Accepted. Committed |
+
+---
+
+| Field | Fernando Garcia Toro |
+|---|---|
+| Entry # / date | 7 / Dec 6, 2026 |
+| Tool, model, mode | Gemini |
+| Slice | Create mock fixture files |
+| Development stage | Development and testing |
+| Prompt (verbatim or summarized) | We have not heard from the Planning and Governance teams. Our agent contract is attached. Per our agent contract, create mock fixture files for our Builder Agent. |
+| What the AI produced | Mock fixture set aligned with Contract V0.1, covering successful execution, strict scope restrictions, zero-repair limits, clarification handling, guardrail enforcement, and negative schema validation. |
+| What I verified | Read and reviewed the generated files. |
+| What I changed and why | Nothing. |
+| Outcome | Accepted. Committed |
+
+---
+
+| Field | Fernando Garcia Toro |
+|---|---|
+| Entry # / date | 8 / Dec 6, 2026 |
+| Tool, model, mode | Gemini |
+| Slice | Create mock output fixture files |
+| Development stage | Development and integration |
+| Prompt (verbatim or summarized) | Create matching downloadable JSON fixtures for the four Builder output envelopes that we will hand off to the Test and Governance teams. |
+| What the AI produced | JSON output fixtures for the four Builder output envelopes and a bundled ZIP archive. |
+| What I verified | Read and reviewed the generated files. |
+| What I changed and why | Nothing. |
+| Outcome | Accepted. Committed |
+
+---
+
+| Field | Kimberly Modeste |
+|---|---|
+| Entry # / date | 9 / Dec 7, 2026 |
+| Tool, model, mode | Copilot |
+| Slice | Update README |
+| Development stage | Documentation |
+| Prompt (verbatim or summarized) | Update the README.md file with our updated files. Our team is the Velocity Raptors, so replace mentions of Team 2 with our team name. |
+| What the AI produced | An updated README file reflecting the project's updated files and team name. |
+| What I verified | Read and reviewed the generated files. |
+| What I changed and why | AI continued referencing Contract V0.1 instead of the updated Contract V1.0. Corrected the contract version to accurately reflect the current project. |
+| Outcome | Modified. Committed |
+
+---
+
+| Field | Selina Serat |
+|---|---|
+| Entry # / date | 10 / Dec 7, 2026 |
+| Tool, model, mode | ChatGPT |
+| Slice | Prepare acceptance-test cases |
+| Development stage | Testing and quality assurance |
+| Prompt (verbatim or summarized) | Develop eight core acceptance-test cases for the NorthPay Build team's Builder Agent. Cover task validation, human approval, isolated branches, allowed file paths, dependency restrictions, repair feedback, iteration limits, and implementation handoff. Include setup, execution steps, and expected results. Format them as Python pytest placeholders with clear skip reasons until the developers' interfaces are available. |
+| What the AI produced | Eight Python pytest acceptance-test placeholders covering approved tasks and isolated branches, invalid task rejection, human approval, scope enforcement, dependency restrictions, repair feedback, repair iteration limits, and successful implementation handoff. Each test included a skip reason pending developer integration. |
+| What I verified | Read through the generated test case code. |
+| What I changed and why | Added test steps in comments. |
+| Outcome | Modified. Committed |
+
+---
+
+| Field | Fernando Garcia Toro |
+|---|---|
+| Entry # / date | 11 / Dec 8, 2026 |
+| Tool, model, mode | Gemini |
+| Slice | Draft DFD Level 0 diagram |
+| Development stage | Design and architecture |
+| Prompt (verbatim or summarized) | Per the project instructions and our agent contract, create our Data Flow Diagram: Level 0 for our Build Agent. |
+| What the AI produced | A Level 0 Data Flow Diagram (Context Diagram) for the Builder Agent, formatted using Mermaid. |
+| What I verified | Reviewed the generated diagram. |
+| What I changed and why | Nothing. |
+| Outcome | Accepted. Committed |
+
+---
+
+| Field | Fernando Garcia Toro |
+|---|---|
+| Entry # / date | 12 / Dec 8, 2026 |
+| Tool, model, mode | Gemini |
+| Slice | Draft DFD Level 1 diagram |
+| Development stage | Design and architecture |
+| Prompt (verbatim or summarized) | Per the project instructions, build the balanced Level 1 DFD next to map out the Build Agent's internal processes and repair loop. |
+| What the AI produced | A Level 1 Data Flow Diagram that decomposes the Builder Agent into five internal processes and three local data stores. The diagram was designed to balance external entities and boundary flows with the Level 0 DFD using Mermaid syntax. |
+| What I verified | Reviewed the generated diagram. |
+| What I changed and why | Nothing. |
+| Outcome | Accepted. Committed |
+
+---
+
+| Field | Fernando Garcia Toro |
+|---|---|
+| Entry # / date | 13 / Dec 8, 2026 |
+| Tool, model, mode | Gemini |
+| Slice | Draft architecture diagram |
+| Development stage | Design and architecture |
+| Prompt (verbatim or summarized) | Per the project instructions, build Team 2's next required diagram, the Architecture Diagram (Capability View and Technology View), to map each of these processes to our concrete technology stack. |
+| What the AI produced | An Architecture Diagram for the Builder Agent containing both the Capability View and Technology View. |
+| What I verified | Reviewed the generated diagram. |
+| What I changed and why | Nothing. |
+| Outcome | Accepted. Committed |
+

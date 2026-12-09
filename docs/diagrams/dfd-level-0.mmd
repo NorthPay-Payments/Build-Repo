@@ -1,0 +1,25 @@
+flowchart LR
+    %% External Entities (Rectangles)
+    ORCH[Orchestrator]
+    REPO[Code Repository]
+    LLM[LLM Provider]
+    SANDBOX[Sandbox Environment]
+
+    %% Single Process (Rounded Box)
+    AGENT(["0.0<br/>Build Agent"])
+
+    %% Data Flows: Orchestrator <-> Build Agent
+    ORCH -->|"Task Envelope<br/>(task_spec, repo_ref, constraints,<br/>budget, defect_list)"| AGENT
+    AGENT -->|"Result Envelope<br/>(status, branch, commit,<br/>diff_summary / error_details)"| ORCH
+
+    %% Data Flows: Code Repository <-> Build Agent
+    REPO -->|"Base Branch Source Code<br/>& Repo Metadata"| AGENT
+    AGENT -->|"Sandbox Branch Commits<br/>& Code Patches"| REPO
+
+    %% Data Flows: LLM Provider <-> Build Agent
+    AGENT -->|"Prompt Payload<br/>(task_spec, code context,<br/>lint/test errors)"| LLM
+    LLM -->|"Generated Code Edits<br/>& Repair Patches"| AGENT
+
+    %% Data Flows: Sandbox Environment <-> Build Agent
+    AGENT -->|"Candidate Code &<br/>Lint/Test Commands"| SANDBOX
+    SANDBOX -->|"Lint Results, Test Reports<br/>& Failure Logs"| AGENT

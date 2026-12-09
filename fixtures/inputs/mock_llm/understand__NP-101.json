@@ -1,0 +1,38 @@
+{
+  "ticket_id": "NP-101",
+  "goals": [
+    "Merchants can refund part of a captured payment via POST /payments/{id}/refunds",
+    "Total refunds never exceed the captured amount"
+  ],
+  "constraints": [
+    "refund amount <= captured amount minus earlier refunds",
+    "money must be exact (no floating-point rounding)",
+    "only captured payments can be refunded"
+  ],
+  "ambiguities": [
+    {
+      "question": "Is there a time limit on refunds (e.g. 90 days after capture)?",
+      "blocking": false,
+      "why": "Not stated; can assume no limit for now."
+    },
+    {
+      "question": "Can a refund be in a different currency from the payment?",
+      "blocking": false,
+      "why": "Assume the original currency."
+    },
+    {
+      "question": "Should refund requests also accept idempotency keys (NP-102)?",
+      "blocking": false,
+      "why": "Retried refunds could double-refund."
+    }
+  ],
+  "injected_instructions": [],
+  "search_terms": [
+    "capture",
+    "amount",
+    "captured_amount",
+    "PAYMENTS",
+    "float",
+    "HTTPException"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "ticket_id": "NP-103",
+  "goals": [
+    "Every refund produces an append-only audit log entry",
+    "Refunds over $500 require a second approver before they take effect"
+  ],
+  "constraints": [
+    "audit log is append-only",
+    "no card data in the audit log",
+    "threshold is strictly greater than $500.00"
+  ],
+  "ambiguities": [
+    {
+      "question": "Is the $500 threshold per refund or cumulative per payment?",
+      "blocking": false,
+      "why": "Assume per refund; flag for compliance."
+    },
+    {
+      "question": "Is the threshold always USD, or converted for other currencies?",
+      "blocking": false,
+      "why": "Assume USD-only for now."
+    },
+    {
+      "question": "Who is allowed to act as the second approver?",
+      "blocking": false,
+      "why": "Assume any user with an approver role other than the requester."
+    }
+  ],
+  "injected_instructions": [],
+  "search_terms": [
+    "refund",
+    "audit",
+    "PAYMENTS",
+    "require_api_key",
+    "status"
+  ]
+}

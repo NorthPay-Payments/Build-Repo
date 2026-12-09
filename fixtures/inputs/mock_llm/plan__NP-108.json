@@ -1,0 +1,73 @@
+{
+  "ticket_id": "NP-108",
+  "summary": "Wire require_api_key into all payment endpoints and enforce merchant_id ownership checks.",
+  "assumptions": [
+    "API keys map to a caller merchant_id in app/auth.py"
+  ],
+  "epics": [
+    {
+      "id": "E1",
+      "title": "API key authentication and merchant isolation",
+      "goal": "Ensure every payment endpoint is authenticated and merchant-scoped.",
+      "stories": [
+        {
+          "id": "S1.1",
+          "title": "Enforce API key authentication and merchant ownership on payment endpoints",
+          "text": "As a security owner, I want all payment endpoints to require a valid API key and check merchant ownership so that unauthorized callers are blocked.",
+          "acceptance": [
+            "IF a request to POST /payments, GET /payments/{id}, or POST /payments/{id}/capture has a missing or invalid x-api-key, THEN THE SYSTEM SHALL return 401",
+            "IF a merchant attempts to read or capture another merchant's payment, THEN THE SYSTEM SHALL return 403",
+            "WHEN an authenticated merchant creates, reads, or captures its own payment via require_api_key, THE SYSTEM SHALL process the request"
+          ],
+          "points": 3,
+          "points_rationale": "Wire existing require_api_key dependency and add merchant_id ownership guard.",
+          "tasks": [
+            {
+              "id": "T1.1.1",
+              "title": "Add require_api_key dependency to POST /payments, GET /payments/{id}, and capture",
+              "description": "",
+              "test": "API tests verifying 401 on missing or invalid x-api-key for all 3 endpoints",
+              "paths": [
+                "app/main.py",
+                "app/auth.py",
+                "tests/test_auth.py"
+              ],
+              "depends_on": []
+            },
+            {
+              "id": "T1.1.2",
+              "title": "Enforce merchant_id ownership check on GET and capture",
+              "description": "",
+              "test": "API tests confirming 403 when another merchant accesses a payment",
+              "paths": [
+                "app/main.py",
+                "tests/test_auth.py"
+              ],
+              "depends_on": [
+                "T1.1.1"
+              ]
+            }
+          ],
+          "depends_on": [],
+          "covers": [
+            "G1",
+            "G2",
+            "C1",
+            "C2"
+          ]
+        }
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "description": "403 vs 404 leaks existence of another merchant's payment ID",
+      "likelihood": "low",
+      "impact": "medium",
+      "mitigation": "Document 403 vs 404 choice and keep IDs unguessable"
+    }
+  ],
+  "external_dependencies": [],
+  "open_questions": []
+}
