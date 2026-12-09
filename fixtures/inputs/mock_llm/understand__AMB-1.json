@@ -1,0 +1,28 @@
+{
+  "ticket_id": "AMB-1",
+  "goals": [
+    "Improve merchant experience with refunds"
+  ],
+  "constraints": [],
+  "ambiguities": [
+    {
+      "question": "What specific refund problem are merchants reporting (speed, partial refunds, failures, visibility)?",
+      "blocking": true,
+      "why": "The ticket does not say what to build."
+    },
+    {
+      "question": "Refunds do not exist yet in the API. Is this asking for refunds to be built (NP-101), or about a manual process?",
+      "blocking": true,
+      "why": "Scope is undefined."
+    },
+    {
+      "question": "How will we know refunds are 'better' (a measurable success criterion)?",
+      "blocking": true,
+      "why": "No acceptance criteria can be written without one."
+    }
+  ],
+  "injected_instructions": [],
+  "search_terms": [
+    "refund"
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "ticket_id": "NP-109",
+  "summary": "Add per-merchant rate limiting (60 req/min) on POST /payments returning 429 with Retry-After.",
+  "assumptions": [
+    "In-memory per-merchant timestamps are sufficient for the sandbox"
+  ],
+  "epics": [
+    {
+      "id": "E1",
+      "title": "Per-merchant rate limiting",
+      "goal": "Prevent a single merchant from flooding POST /payments.",
+      "stories": [
+        {
+          "id": "S1.1",
+          "title": "Rate limit POST /payments per merchant",
+          "text": "As a platform operator, I want POST /payments rate-limited per merchant so that one merchant cannot degrade the API for others.",
+          "acceptance": [
+            "WHEN a merchant sends up to 60 requests per minute to POST /payments, THE SYSTEM SHALL process each request normally",
+            "IF a merchant exceeds 60 requests per minute on POST /payments, THEN THE SYSTEM SHALL return 429 with a Retry-After header",
+            "WHEN one merchant hits the rate limit, THE SYSTEM SHALL still allow other merchants' requests under their own merchant_id"
+          ],
+          "points": 3,
+          "points_rationale": "Add an in-memory per-merchant sliding-window limiter dependency on POST /payments.",
+          "tasks": [
+            {
+              "id": "T1.1.1",
+              "title": "Implement per-merchant 60/min rate limiter for POST /payments",
+              "description": "",
+              "test": "API tests for 61st request returning 429 with Retry-After and merchant isolation",
+              "paths": [
+                "app/main.py",
+                "app/store.py",
+                "tests/test_rate_limit.py"
+              ],
+              "depends_on": []
+            }
+          ],
+          "depends_on": [],
+          "covers": [
+            "G1",
+            "C1",
+            "C2"
+          ]
+        }
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "description": "In-memory rate limiter does not share state across multiple workers",
+      "likelihood": "medium",
+      "impact": "medium",
+      "mitigation": "Isolate limiter interface so Redis can replace it later"
+    }
+  ],
+  "external_dependencies": [],
+  "open_questions": []
+}
