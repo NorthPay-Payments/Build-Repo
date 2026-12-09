@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from collections.abc import Mapping, Sequence
@@ -24,6 +25,7 @@ from builder_agent.guardrails import (
     check_target_branch,
 )
 from builder_agent.llm_client import GenerationResponse, LLMClient
+from builder_agent.project_tools import discover_project_tools
 from builder_agent.sandbox import CommandResult, LocalSandbox
 
 
@@ -34,13 +36,21 @@ class BuilderAgent:
         self,
         llm_client: LLMClient,
         repo_path: str | Path,
-        lint_command: Sequence[str] = ("ruff", "check", "."),
-        test_command: Sequence[str] = ("pytest", "-q"),
+        lint_command: Sequence[str] | None = None,
+        test_command: Sequence[str] | None = None,
+        format_command: Sequence[str] | None = None,
     ) -> None:
         self.llm_client = llm_client
         self.repo_path = Path(repo_path).resolve()
-        self.lint_command = tuple(lint_command)
-        self.test_command = tuple(test_command)
+        self.lint_command = tuple(lint_command) if lint_command is not None else None
+        self.test_command = tuple(test_command) if test_command is not None else None
+        self.format_command = tuple(format_command) if format_command is not None else None
+        if (
+            self.lint_command == ()
+            or self.test_command == ()
+            or self.format_command == ()
+        ):
+            raise ValueError("Configured development-tool commands must not be empty.")
 
     def run(self, task_envelope: TaskEnvelope | Mapping) -> ResultEnvelope:
         started = time.monotonic()
@@ -75,6 +85,25 @@ class BuilderAgent:
                     "Builder Agent requires agent='builder' and type='implement_task'."
                 )
             check_target_branch(branch)
+            project_tools = discover_project_tools(self.repo_path)
+            lint_command = self.lint_command or project_tools.lint_command
+            test_command = self.test_command or project_tools.test_command
+            format_command = self.format_command or project_tools.format_command
+            linter_name = (
+                project_tools.linter
+                if self.lint_command is None
+                else Path(self.lint_command[0]).name
+            )
+            formatter_name = (
+                project_tools.formatter
+                if self.format_command is None
+                else Path(self.format_command[0]).name
+            )
+            test_framework = (
+                project_tools.test_framework
+                if self.test_command is None
+                else Path(self.test_command[0]).name
+            )
             check_budget(
                 tokens=0,
                 seconds=time.monotonic() - started,
@@ -99,8 +128,9 @@ class BuilderAgent:
                 branch=branch,
                 base=task.inputs.repo_ref.base,
                 run_id=task.run_id,
-                lint_command=self.lint_command,
-                test_command=self.test_command,
+                lint_command=lint_command,
+                test_command=test_command,
+                format_command=format_command,
             ) as sandbox:
                 previous_output = ""
                 checks: list[CommandResult] = []
@@ -139,6 +169,15 @@ class BuilderAgent:
                         max_iterations=task.constraints.max_iterations,
                     )
                     previous_output = self._format_check_output(checks)
+                    if any(check.tool_unavailable for check in checks):
+                        return self._result(
+                            **base_result,
+                            status="failed",
+                            branch=branch,
+                            summary="A required project development tool is unavailable.",
+                            errors=[previous_output],
+                            metrics=self._metrics(iterations, tokens, started),
+                        )
                     if all(result.passed for result in checks):
                         paths = sandbox.modified_paths()
                         check_allowed_paths(paths, task.constraints.allowed_paths or [])
@@ -147,11 +186,27 @@ class BuilderAgent:
                         check_secrets({path: current for path, (_old, current) in changes.items()})
                         artifact_path = self.repo_path / "sandbox_runs" / task.run_id / "patch.diff"
                         sandbox.export_patch(artifact_path)
+                        check_report_path = artifact_path.with_name("checks.json")
+                        check_report_path.write_text(
+                            self._serialize_check_report(checks) + "\n",
+                            encoding="utf-8",
+                        )
                         commit = sandbox.commit(f"Implement {task.inputs.ticket_id}")
+                        configured_lint_tools = [
+                            name
+                            for name in (linter_name, formatter_name)
+                            if name is not None
+                        ]
                         artifacts.append(
                             Artifact(
                                 type="patch",
                                 uri=str(artifact_path.relative_to(self.repo_path)),
+                            )
+                        )
+                        artifacts.append(
+                            Artifact(
+                                type="check_report",
+                                uri=str(check_report_path.relative_to(self.repo_path)),
                             )
                         )
                         return self._result(
@@ -159,7 +214,11 @@ class BuilderAgent:
                             status="succeeded",
                             branch=branch,
                             commit=commit,
-                            summary=f"Implemented {task.inputs.ticket_id}; lint and tests passed.",
+                            summary=(
+                                f"Implemented {task.inputs.ticket_id}; "
+                                f"{', '.join(configured_lint_tools) or 'lint checks'} "
+                                f"and {test_framework or 'unit tests'} passed."
+                            ),
                             artifacts=artifacts,
                             metrics=self._metrics(iterations, tokens, started),
                         )
@@ -202,6 +261,20 @@ class BuilderAgent:
             f"$ {' '.join(check.command)} (exit {check.exit_code})\n{check.output}".rstrip()
             for check in checks
         )
+
+    @staticmethod
+    def _serialize_check_report(checks: list[CommandResult]) -> str:
+        report = [
+            {
+                "command": list(check.command),
+                "exit_code": check.exit_code,
+                "passed": check.passed,
+                "tool_unavailable": check.tool_unavailable,
+                "output": check.output,
+            }
+            for check in checks
+        ]
+        return json.dumps(report, indent=2)
 
     @staticmethod
     def _metrics(iterations: int, tokens: int, started: float) -> Metrics:

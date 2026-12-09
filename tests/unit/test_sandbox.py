@@ -172,3 +172,24 @@ def test_sandbox_verifies_task_branch_before_applying_patch(tmp_path):
         with pytest.raises(RuntimeError, match="Expected task branch"):
             sandbox.apply_patch(patch)
         assert (sandbox.worktree / "source.py").read_text(encoding="utf-8") == "value = 1\n"
+
+
+def test_sandbox_reports_missing_tool_without_installing_it(tmp_path):
+    repository = _repository(tmp_path / "source")
+    sandbox = LocalSandbox(
+        repository,
+        branch="feature/tool-check",
+        base="main",
+        run_id="run-1",
+        lint_command=("missing-linter-command",),
+        test_command=(sys.executable, "-c", "import sys; print('tests ran'); sys.exit(3)"),
+    )
+
+    with sandbox:
+        lint_result, test_result = sandbox.run_checks()
+
+    assert lint_result.exit_code == 127
+    assert lint_result.tool_unavailable
+    assert "Required tool 'missing-linter-command' is unavailable" in lint_result.output
+    assert test_result.exit_code == 3
+    assert "tests ran" in test_result.output

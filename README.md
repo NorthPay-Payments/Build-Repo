@@ -33,6 +33,14 @@ the requested base branch. It verifies the active branch before applying a
 patch and committing, and reports the task branch and full commit ID in the
 result envelope.
 
+Development checks are selected from the repository's existing configuration.
+This project uses Ruff lint (`ruff check .`), Ruff formatting
+(`ruff format --check .`), and pytest (`pytest -q`). Check output and exit codes
+are captured in a `check_report` artifact. If a configured tool is missing, the
+run fails with an explicit unavailable-tool message; the Builder does not
+install dependencies automatically. Explicit commands can be supplied through
+the `BuilderAgent` constructor when embedding the agent.
+
 ## Requirements
 
 - Python 3.11 or newer

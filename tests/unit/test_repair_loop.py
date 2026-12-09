@@ -84,6 +84,12 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path):
     assert result.outputs.commit is not None
     assert len(result.outputs.commit) >= 40
     assert (repo / result.artifacts[0].uri).is_file()
+    check_report_artifact = next(
+        artifact for artifact in result.artifacts if artifact.type == "check_report"
+    )
+    check_report = json.loads((repo / check_report_artifact.uri).read_text())
+    assert all(check["passed"] and check["exit_code"] == 0 for check in check_report)
+    assert all("command" in check and "output" in check for check in check_report)
 
 
 def test_agent_stops_when_iteration_cap_is_exhausted(tmp_path):
@@ -123,3 +129,22 @@ def test_agent_turns_budget_breach_into_guardrail_status(tmp_path):
     assert result.status == "blocked_by_guardrail"
     assert client.calls == 1
     assert result.metrics.iterations == 1
+
+
+def test_agent_reports_missing_development_tool(tmp_path):
+    repo = _repository(tmp_path)
+    client = MockLLMClient([GenerationResponse(patch="", tokens=1)])
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        lint_command=("missing-linter-command",),
+        test_command=(sys.executable, "-c", "pass"),
+    )
+
+    result = agent.run(validate_task_envelope(_task()))
+
+    assert result.status == "failed"
+    assert "required project development tool is unavailable" in result.outputs.summary.lower()
+    assert "missing-linter-command" in "\n".join(result.errors)
+    assert "(exit 127)" in "\n".join(result.errors)
+    assert client.calls == 1

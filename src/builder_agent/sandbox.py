@@ -17,6 +17,7 @@ class CommandResult:
     command: tuple[str, ...]
     exit_code: int
     output: str
+    tool_unavailable: bool = False
 
     @property
     def passed(self) -> bool:
@@ -32,14 +33,23 @@ class LocalSandbox:
         branch: str,
         base: str,
         run_id: str,
-        lint_command: Sequence[str] = ("ruff", "check", "."),
-        test_command: Sequence[str] = ("pytest", "-q"),
+        lint_command: Sequence[str] | None = None,
+        test_command: Sequence[str] | None = None,
+        format_command: Sequence[str] | None = None,
     ) -> None:
         self.repo_path = Path(repo_path).resolve()
         self.branch = branch
         self.base = base
         self.run_id = run_id
-        self.commands = (tuple(lint_command), tuple(test_command))
+        self.lint_command = tuple(lint_command) if lint_command is not None else None
+        self.test_command = tuple(test_command) if test_command is not None else None
+        self.format_command = tuple(format_command) if format_command is not None else None
+        if (
+            self.lint_command == ()
+            or self.test_command == ()
+            or self.format_command == ()
+        ):
+            raise ValueError("Configured development-tool commands must not be empty.")
         self._temporary_directory: tempfile.TemporaryDirectory | None = None
         self.worktree: Path | None = None
         self._environment: dict[str, str] | None = None
@@ -179,8 +189,22 @@ class LocalSandbox:
     def run_checks(self) -> list[CommandResult]:
         if self.worktree is None or self._environment is None:
             raise RuntimeError("Sandbox has not been initialized.")
-        results = []
-        for command in self.commands:
+        results: list[CommandResult] = []
+        commands = [("linter", self.lint_command)]
+        if self.format_command is not None:
+            commands.append(("formatter", self.format_command))
+        commands.append(("unit test framework", self.test_command))
+        for tool_type, command in commands:
+            if command is None:
+                results.append(
+                    CommandResult(
+                        command=(tool_type,),
+                        exit_code=127,
+                        output=f"Required {tool_type} is not configured in the project.",
+                        tool_unavailable=True,
+                    )
+                )
+                continue
             try:
                 completed = subprocess.run(
                     list(command),
@@ -193,7 +217,14 @@ class LocalSandbox:
                 output = completed.stdout + completed.stderr
                 results.append(CommandResult(command, completed.returncode, output))
             except FileNotFoundError as error:
-                results.append(CommandResult(command, 127, str(error)))
+                results.append(
+                    CommandResult(
+                        command,
+                        127,
+                        f"Required tool '{command[0]}' is unavailable: {error}",
+                        tool_unavailable=True,
+                    )
+                )
         return results
 
     def modified_paths(self) -> list[str]:
