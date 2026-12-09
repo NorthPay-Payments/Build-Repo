@@ -9,6 +9,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from builder_agent.guardrails import check_target_branch
+
 
 @dataclass(frozen=True)
 class CommandResult:
@@ -45,6 +47,7 @@ class LocalSandbox:
     def __enter__(self) -> LocalSandbox:
         if not self.repo_path.is_dir():
             raise RuntimeError(f"Repository path does not exist: {self.repo_path}")
+        check_target_branch(self.branch)
         if self.branch == self.base:
             raise RuntimeError("Sandbox branch must differ from its base branch.")
         self._temporary_directory = tempfile.TemporaryDirectory(prefix="builder-agent-")
@@ -71,13 +74,47 @@ class LocalSandbox:
             )
             if clone.returncode:
                 raise RuntimeError(f"Could not clone local repository: {clone.stderr.strip()}")
-            self._git("remote", "remove", "origin")
             self._git("check-ref-format", "--branch", self.branch)
-            self._git("checkout", "--quiet", "-b", self.branch, self.base)
+            self._checkout_task_branch()
+            self._remove_task_branch_upstream()
+            self._git("remote", "remove", "origin")
+            self._verify_task_branch()
         except Exception:
             self.close()
             raise
         return self
+
+    def _checkout_task_branch(self) -> None:
+        remote_branch = self._git(
+            "for-each-ref",
+            "--format=%(refname)",
+            f"refs/remotes/origin/{self.branch}",
+        ).strip()
+        local_branches = self._git(
+            "branch", "--list", "--format=%(refname:short)", self.branch
+        ).splitlines()
+        if self.branch in local_branches:
+            self._git("checkout", "--quiet", self.branch)
+        elif remote_branch:
+            self._git(
+                "checkout", "--quiet", "--no-track", "-b", self.branch, remote_branch
+            )
+        else:
+            self._git("checkout", "--quiet", "--no-track", "-b", self.branch, self.base)
+
+    def _remove_task_branch_upstream(self) -> None:
+        upstream = self._git(
+            "for-each-ref", "--format=%(upstream)", f"refs/heads/{self.branch}"
+        ).strip()
+        if upstream:
+            self._git("branch", "--unset-upstream", self.branch)
+
+    def _verify_task_branch(self) -> None:
+        current_branch = self._git("symbolic-ref", "--quiet", "--short", "HEAD").strip()
+        if current_branch != self.branch:
+            raise RuntimeError(
+                f"Expected task branch '{self.branch}', found '{current_branch}'."
+            )
 
     @staticmethod
     def _sandbox_environment(home: Path, temporary_root: Path) -> dict[str, str]:
@@ -136,6 +173,7 @@ class LocalSandbox:
 
     def apply_patch(self, patch: str) -> None:
         if patch:
+            self._verify_task_branch()
             self._git("apply", "--whitespace=nowarn", "-", input_text=patch)
 
     def run_checks(self) -> list[CommandResult]:
@@ -191,6 +229,7 @@ class LocalSandbox:
     def commit(self, message: str) -> str:
         if self.worktree is None or self._environment is None:
             raise RuntimeError("Sandbox has not been initialized.")
+        self._verify_task_branch()
         self._git("config", "user.name", "NorthPay Builder Agent")
         self._git("config", "user.email", "builder-agent@northpay.invalid")
         self._git("add", "--all")
@@ -205,6 +244,7 @@ class LocalSandbox:
         if status.returncode != 1:
             raise RuntimeError("Could not inspect staged changes.")
         self._git("commit", "--quiet", "-m", message)
+        self._verify_task_branch()
         return self._git("rev-parse", "HEAD").strip()
 
     def export_patch(self, destination: str | Path) -> Path:

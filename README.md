@@ -28,6 +28,11 @@ credentials and accidental Git pushes; it is not an operating-system or network
 sandbox, so untrusted commands still require external isolation to prevent
 access to other files or network services.
 
+The sandbox checks out an existing task branch when present or creates it from
+the requested base branch. It verifies the active branch before applying a
+patch and committing, and reports the task branch and full commit ID in the
+result envelope.
+
 ## Requirements
 
 - Python 3.11 or newer

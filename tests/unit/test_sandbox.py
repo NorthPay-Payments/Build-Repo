@@ -71,6 +71,18 @@ def test_sandbox_scrubs_credentials_removes_remote_and_cleans_up(tmp_path, monke
         (worktree / "source.py").write_text("value = 2\n", encoding="utf-8")
         current_branch = sandbox._git("branch", "--show-current").strip()
         assert current_branch == "feature/isolated-work"
+        assert (
+            sandbox._git(
+                "for-each-ref",
+                "--format=%(upstream)",
+                "refs/heads/feature/isolated-work",
+            ).strip()
+            == ""
+        )
+        commit_hash = sandbox.commit("Implement isolated task")
+        assert len(commit_hash) >= 40
+        assert sandbox._git("branch", "--show-current").strip() == "feature/isolated-work"
+        assert sandbox._git("rev-parse", "HEAD").strip() == commit_hash
 
     assert sandbox.worktree is None
     assert worktree is not None and not worktree.exists()
@@ -85,9 +97,78 @@ def test_sandbox_scrubs_credentials_removes_remote_and_cleans_up(tmp_path, monke
     assert (repository / "source.py").read_text(encoding="utf-8") == "value = 1\n"
 
 
-def test_sandbox_rejects_branch_equal_to_base(tmp_path):
+def test_sandbox_checks_out_existing_task_branch(tmp_path):
+    repository = _repository(tmp_path / "source")
+    task_branch = "feature/existing-task"
+    subprocess.run(
+        ["git", "checkout", "-b", task_branch],
+        cwd=repository,
+        check=True,
+        capture_output=True,
+    )
+    (repository / "existing.py").write_text("existing = True\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repository, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "commit", "-m", "Create existing task branch"],
+        cwd=repository,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "checkout", "main"],
+        cwd=repository,
+        check=True,
+        capture_output=True,
+    )
+    sandbox = LocalSandbox(repository, branch=task_branch, base="main", run_id="run-1")
+
+    with sandbox:
+        assert sandbox._git("branch", "--show-current").strip() == task_branch
+        assert (
+            sandbox._git(
+                "for-each-ref", "--format=%(upstream)", f"refs/heads/{task_branch}"
+            ).strip()
+            == ""
+        )
+        assert (sandbox.worktree / "existing.py").read_text(encoding="utf-8") == "existing = True\n"
+        (sandbox.worktree / "new.py").write_text("new = True\n", encoding="utf-8")
+        commit_hash = sandbox.commit("Continue existing task")
+        assert len(commit_hash) >= 40
+        assert sandbox._git("branch", "--show-current").strip() == task_branch
+
+
+def test_sandbox_rejects_default_branch(tmp_path):
     repository = _repository(tmp_path / "source")
     sandbox = LocalSandbox(repository, branch="main", base="main", run_id="run-1")
 
+    with pytest.raises(RuntimeError, match="protected"):
+        sandbox.__enter__()
+
+
+def test_sandbox_rejects_branch_equal_to_base(tmp_path):
+    repository = _repository(tmp_path / "source")
+    sandbox = LocalSandbox(
+        repository, branch="feature/task", base="feature/task", run_id="run-1"
+    )
+
     with pytest.raises(RuntimeError, match="must differ from its base branch"):
         sandbox.__enter__()
+
+
+def test_sandbox_verifies_task_branch_before_applying_patch(tmp_path):
+    repository = _repository(tmp_path / "source")
+    sandbox = LocalSandbox(repository, branch="feature/task", base="main", run_id="run-1")
+
+    with sandbox:
+        sandbox._git("checkout", "main")
+        patch = (
+            "diff --git a/source.py b/source.py\n"
+            "--- a/source.py\n"
+            "+++ b/source.py\n"
+            "@@ -1 +1 @@\n"
+            "-value = 1\n"
+            "+value = 2\n"
+        )
+        with pytest.raises(RuntimeError, match="Expected task branch"):
+            sandbox.apply_patch(patch)
+        assert (sandbox.worktree / "source.py").read_text(encoding="utf-8") == "value = 1\n"

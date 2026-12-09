@@ -80,7 +80,9 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path):
     assert result.status == "succeeded"
     assert result.metrics.iterations == 2
     assert client.calls == 2
-    assert result.outputs.commit
+    assert result.outputs.branch == _task()["inputs"]["repo_ref"]["branch"]
+    assert result.outputs.commit is not None
+    assert len(result.outputs.commit) >= 40
     assert (repo / result.artifacts[0].uri).is_file()
 
 
