@@ -22,6 +22,11 @@ Given a task envelope and a local repository, the Builder Agent:
 7. Returns a structured Contract v1.0 result envelope.
 
 The implementation never merges into `main` and never pushes to a remote.
+Check commands run with an allowlisted environment, a temporary home directory,
+and no Git remote configured in the clone. This prevents inherited environment
+credentials and accidental Git pushes; it is not an operating-system or network
+sandbox, so untrusted commands still require external isolation to prevent
+access to other files or network services.
 
 ## Requirements
 
