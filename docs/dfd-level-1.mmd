@@ -1,0 +1,60 @@
+flowchart TB
+    %% External Entities (Rectangles)
+    ORCH[Orchestrator]
+    REPO[Code Repository]
+    LLM[LLM Provider]
+    SANDBOX[Sandbox Environment]
+
+    subgraph BUILD_AGENT ["0.0 Build Agent (System Boundary)"]
+        direction TB
+
+        %% Internal Processes (Rounded Boxes)
+        P1(["1.0<br/>Validate Envelope &<br/>Input Guardrails"])
+        P2(["2.0<br/>Fetch Context &<br/>Assemble Prompt"])
+        P3(["3.0<br/>Apply Patch & Run<br/>Sandbox Verification"])
+        P4(["4.0<br/>Run Output Guardrails<br/>& Commit"])
+        P5(["5.0<br/>Package Result<br/>Envelope"])
+
+        %% Internal Data Stores (Open-Ended Rectangles / Cylinders)
+        D1[("D1: Run State &<br/>Budget Tracker")]
+        D2[("D2: Workspace &<br/>Patch History")]
+        D3[("D3: Agent Trace Log<br/>(JSONL / OTel)")]
+
+        %% Internal Process Flows
+        P1 -->|"Validated task_spec,<br/>repo_ref & repair_context"| P2
+        P1 -->|"Input Guardrail /<br/>Schema Error"| P5
+
+        P3 -->|"Internal Repair Loop:<br/>Lint/Test Failure Logs"| P2
+        P3 -->|"Verified Patch &<br/>Test Summary"| P4
+        P3 -->|"Tool Guardrail /<br/>Budget Breach"| P5
+
+        P4 -->|"Commit SHA, Branch,<br/>Summary & Assumptions"| P5
+        P4 -->|"Output Guardrail<br/>Violation"| P5
+
+        %% Data Store Flows
+        P1 -->|"Init Budget Caps &<br/>Iteration Limits"| D1
+        D1 -->|"Remaining Tokens,<br/>Time & Attempt Count"| P2
+        P3 -->|"Token Usage &<br/>Incremented Attempt"| D1
+
+        P3 -->|"Candidate Diffs &<br/>Surfaced Assumptions"| D2
+        D2 -->|"Prior Diffs &<br/>Error History"| P2
+        D2 -->|"Diff Summary &<br/>Assumptions List"| P5
+
+        P1 -.->|"Validation Events"| D3
+        P3 -.->|"Repair Loop &<br/>Sandbox Metrics"| D3
+        P4 -.->|"Guardrail Scan<br/>Results"| D3
+        P5 -->|"Final Run Audit<br/>Record"| D3
+    end
+
+    %% Balanced Boundary Flows (Identical to Level 0)
+    ORCH -->|"Task Envelope<br/>(task_spec, repo_ref, constraints,<br/>budget, defect_list)"| P1
+    P5 -->|"Result Envelope<br/>(status, branch, commit,<br/>diff_summary / error_details)"| ORCH
+
+    REPO -->|"Base Branch Source Code<br/>& Repo Metadata"| P2
+    P4 -->|"Sandbox Branch Commits<br/>& Code Patches"| REPO
+
+    P2 -->|"Prompt Payload<br/>(task_spec, code context,<br/>lint/test errors)"| LLM
+    LLM -->|"Generated Code Edits<br/>& Repair Patches"| P3
+
+    P3 -->|"Candidate Code &<br/>Lint/Test Commands"| SANDBOX
+    SANDBOX -->|"Lint Results, Test Reports<br/>& Failure Logs"| P3
