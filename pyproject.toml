@@ -21,6 +21,7 @@ dev = [
 
 [project.scripts]
 builder-agent = "builder_agent.cli:main"
+repo-inspector = "builder_agent.repository_inspector:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

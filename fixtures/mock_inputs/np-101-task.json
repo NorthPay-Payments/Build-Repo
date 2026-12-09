@@ -9,6 +9,7 @@
     "task_spec": {
       "id": "NP-101",
       "title": "Validate refund requests",
+      "description": "Validate refund request amounts against the original payment amount.",
       "acceptance": [
         "Reject refund amounts that are zero or negative.",
         "Reject refund amounts greater than the original payment amount.",

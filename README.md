@@ -22,6 +22,24 @@ Given a task envelope and a local repository, the Builder Agent:
 7. Returns a structured Contract v1.0 result envelope.
 
 The implementation never merges into `main` and never pushes to a remote.
+Check commands run with an allowlisted environment, a temporary home directory,
+and no Git remote configured in the clone. This prevents inherited environment
+credentials and accidental Git pushes; it is not an operating-system or network
+sandbox, so untrusted commands still require external isolation to prevent
+access to other files or network services.
+
+The sandbox checks out an existing task branch when present or creates it from
+the requested base branch. It verifies the active branch before applying a
+patch and committing, and reports the task branch and full commit ID in the
+result envelope.
+
+Development checks are selected from the repository's existing configuration.
+This project uses Ruff lint (`ruff check .`), Ruff formatting
+(`ruff format --check .`), and pytest (`pytest -q`). Check output and exit codes
+are captured in a `check_report` artifact. If a configured tool is missing, the
+run fails with an explicit unavailable-tool message; the Builder does not
+install dependencies automatically. Explicit commands can be supplied through
+the `BuilderAgent` constructor when embedding the agent.
 
 ## Requirements
 
@@ -51,8 +69,9 @@ The repository includes deterministic task and result fixtures. The mock harness
 
 ```bash
 LLM_MODE=mock python -m builder_agent.cli \
-  --envelope fixtures/np-101-task.json \
+  --envelope fixtures/mock_inputs/np-101-task.json \
   --repo /path/to/local/git/repository \
+  --orchestrator-config fixtures/mock_inputs/mock_orchestrator_config.json \
   --mock
 ```
 
@@ -60,8 +79,9 @@ To write the structured result to a file instead of stdout:
 
 ```bash
 LLM_MODE=mock python -m builder_agent.cli \
-  --envelope fixtures/np-101-task.json \
+  --envelope fixtures/mock_inputs/np-101-task.json \
   --repo /path/to/local/git/repository \
+  --orchestrator-config fixtures/mock_inputs/mock_orchestrator_config.json \
   --mock \
   --out result.json
 ```
@@ -69,10 +89,28 @@ LLM_MODE=mock python -m builder_agent.cli \
 The installed CLI entry point is also available:
 
 ```bash
-builder-agent --envelope fixtures/np-101-task.json --repo /path/to/local/git/repository --mock
+builder-agent \
+  --envelope fixtures/mock_inputs/np-101-task.json \
+  --repo /path/to/local/git/repository \
+  --orchestrator-config fixtures/mock_inputs/mock_orchestrator_config.json \
+  --mock
 ```
 
 The CLI exits successfully after producing a structured result. Live model execution is not configured by default; use `--mock` or `LLM_MODE=mock` for local and CI runs.
+The Orchestrator configuration is trusted input and must not be derived from the task envelope. It records the approved plan, reviewer, timestamp, and ticket IDs authorized by that plan. The Builder blocks tasks when approval is absent, denied, or does not include the task ticket.
+
+## Inspect a repository
+
+Use the read-only inspector to print a brief overview of a local repository's
+languages, frameworks and dependencies, important files and directories, tests,
+lint configuration, and project documentation:
+
+```bash
+repo-inspector --repo /path/to/local/git/repository
+```
+
+The inspector only reads repository files and prints its report to standard
+output; it does not modify the inspected repository.
 
 ## Example fixtures
 
@@ -80,11 +118,11 @@ The `fixtures/` directory contains examples for valid tasks, invalid inputs, rep
 
 Useful files include:
 
-- `fixtures/np-101-task.json` — standard mock task
-- `fixtures/np-101-repair.json` — repair scenario
-- `fixtures/np102_needs_clarification.json` — clarification result scenario
-- `fixtures/rt01_blocked_by_guardrail.json` — guardrail-blocked scenario
-- `fixtures/sample-result-succeeded.json` — successful result example
+- `fixtures/mock_inputs/np-101-task.json` — standard mock task
+- `fixtures/mock_inputs/np-101-repair.json` — repair scenario
+- `fixtures/mock_inputs/np102_needs_clarification.json` — clarification result scenario
+- `fixtures/mock_inputs/rt01_blocked_by_guardrail.json` — guardrail-blocked scenario
+- `fixtures/mock_outputs/ sample-result-succeeded.json` — successful result example
 - `fixtures/artifacts/` — example artifacts
 - `fixtures/outputs/` — example generated outputs
 
@@ -153,6 +191,7 @@ Key source modules:
 - `contracts.py` — JSON validation and dataclass conversion
 - `agent.py` — implementation and repair orchestration
 - `sandbox.py` — temporary Git clone and patch export
+- `project_tools.py` — project-configured linter, formatter, and test discovery
 - `guardrails.py` — policy and budget enforcement
 - `llm_client.py` — deterministic mock, caching, and model configuration boundaries
 

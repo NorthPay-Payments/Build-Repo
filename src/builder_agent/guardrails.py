@@ -20,6 +20,17 @@ def check_target_branch(branch: str) -> None:
         raise GuardrailViolation(f"Direct work on protected branch '{branch}' is forbidden.")
 
 
+def validate_allowed_path_patterns(allowed_paths: list[str]) -> None:
+    """Reject empty or unsafe task path scopes before implementation starts."""
+    if not allowed_paths:
+        raise GuardrailViolation("Task allowed_paths must not be empty.")
+    for raw_pattern in allowed_paths:
+        pattern = raw_pattern.replace("\\", "/")
+        parsed = PurePosixPath(pattern)
+        if not pattern.strip() or parsed.is_absolute() or ".." in parsed.parts:
+            raise GuardrailViolation(f"Unsafe allowed_paths entry: {raw_pattern}")
+
+
 def check_allowed_paths(paths: list[str], allowed_paths: list[str]) -> None:
     """Ensure every changed repository-relative path is in the task's allowlist."""
     normalized_patterns = [pattern.replace("\\", "/") for pattern in allowed_paths]

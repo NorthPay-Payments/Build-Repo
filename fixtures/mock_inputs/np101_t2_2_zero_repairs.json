@@ -9,6 +9,7 @@
     "task_spec": {
       "id": "T2.2",
       "title": "Return remaining refundable balance on charge lookup",
+      "description": "Include the amount still refundable when returning a captured charge.",
       "acceptance": [
         "WHEN a client requests a captured charge with one or more completed partial refunds, THE SYSTEM SHALL include a remaining_refundable_amount field equal to captured_amount minus the sum of completed refunds.",
         "WHEN a charge has no refunds, THE SYSTEM SHALL return remaining_refundable_amount equal to captured_amount."
