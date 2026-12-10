@@ -83,7 +83,14 @@ class BuilderAgent:
         tokens = 0
         artifacts: list[Artifact] = []
         context_artifact: Artifact | None = None
+        check_report_artifact: Artifact | None = None
         context_assumptions: list[str] = []
+        check_results: list[dict[str, object]] = []
+        failure_analysis: list[dict[str, object]] = []
+        changed_files: list[dict[str, int | str]] = []
+        diff_summary = "No modified files."
+        implementation_report_artifact: Artifact | None = None
+        stopped_for_existing_failures = False
         branch = task.inputs.repo_ref.branch
         commit: str | None = None
         try:
@@ -165,6 +172,52 @@ class BuilderAgent:
                         metrics=self._metrics(iterations, tokens, started),
                     )
 
+                baseline_checks = sandbox.run_checks()
+                baseline_entries = self._check_report_entries(
+                    baseline_checks,
+                    iteration=0,
+                    phase="baseline",
+                )
+                check_results.extend(baseline_entries)
+                check_report_artifact = self._write_check_report(
+                    task.run_id,
+                    check_results,
+                )
+                check_budget(
+                    tokens=tokens,
+                    seconds=time.monotonic() - started,
+                    iterations=iterations,
+                    max_tokens=task.budget.max_tokens,
+                    max_seconds=task.budget.max_seconds,
+                    max_iterations=task.constraints.max_iterations,
+                )
+                if any(check.tool_unavailable for check in baseline_checks):
+                    implementation_report_artifact = self._write_implementation_report(
+                        task=task,
+                        branch=branch,
+                        commit=None,
+                        status="failed",
+                        modified_files=changed_files,
+                        diff_summary=diff_summary,
+                        assumptions=context_assumptions,
+                        checks=check_results,
+                        failure_analysis=failure_analysis,
+                    )
+                    return self._result(
+                        **base_result,
+                        status="failed",
+                        branch=branch,
+                        summary="A required project development tool is unavailable.",
+                        artifacts=self._report_artifacts(
+                            context_artifact,
+                            check_report_artifact,
+                            implementation_report_artifact,
+                        ),
+                        assumptions=context_assumptions,
+                        errors=[self._format_check_output(baseline_checks)],
+                        metrics=self._metrics(iterations, tokens, started),
+                    )
+
                 previous_output = ""
                 checks: list[CommandResult] = []
                 for iteration in range(1, task.constraints.max_iterations + 1):
@@ -202,7 +255,47 @@ class BuilderAgent:
                         max_iterations=task.constraints.max_iterations,
                     )
                     sandbox.apply_patch(response.patch)
+                    paths = sandbox.modified_paths()
+                    changes = sandbox.file_changes(paths)
+                    diff_summary, changed_files = self._summarize_changes(changes)
+                    check_allowed_paths(paths, task.constraints.allowed_paths or [])
+                    check_dependency_changes(changes, task.constraints.no_new_dependencies)
+                    check_secrets({path: current for path, (_, current) in changes.items()})
+
                     checks = sandbox.run_checks()
+                    check_results.extend(
+                        self._check_report_entries(
+                            checks,
+                            iteration=iteration,
+                            phase="implementation",
+                        )
+                    )
+                    current_check_report_artifact = self._write_check_report(
+                        task.run_id,
+                        check_results,
+                    )
+                    check_report_artifact = current_check_report_artifact
+                    iteration_analysis = self._analyze_check_failures(
+                        baseline_checks=baseline_checks,
+                        checks=checks,
+                        iteration=iteration,
+                        modified_paths=paths,
+                        relevant_paths=[
+                            item.path
+                            for item in (
+                                *repository_context.relevant_files,
+                                *repository_context.conventions,
+                            )
+                        ],
+                        relevant_symbols=[
+                            symbol
+                            for item in repository_context.relevant_files
+                            for symbol in item.symbols
+                        ],
+                        task=task,
+                    )
+                    failure_analysis.extend(iteration_analysis)
+                    previous_output = self._format_repair_feedback(checks, iteration_analysis)
                     check_budget(
                         tokens=tokens,
                         seconds=time.monotonic() - started,
@@ -211,56 +304,53 @@ class BuilderAgent:
                         max_seconds=task.budget.max_seconds,
                         max_iterations=task.constraints.max_iterations,
                     )
-                    previous_output = self._format_check_output(checks)
                     if any(check.tool_unavailable for check in checks):
+                        implementation_report_artifact = self._write_implementation_report(
+                            task=task,
+                            branch=branch,
+                            commit=None,
+                            status="failed",
+                            modified_files=changed_files,
+                            diff_summary=diff_summary,
+                            assumptions=context_assumptions,
+                            checks=check_results,
+                            failure_analysis=failure_analysis,
+                        )
                         return self._result(
                             **base_result,
                             status="failed",
                             branch=branch,
                             summary="A required project development tool is unavailable.",
-                            artifacts=[context_artifact],
+                            artifacts=[
+                                context_artifact,
+                                current_check_report_artifact,
+                                implementation_report_artifact,
+                            ],
                             assumptions=context_assumptions,
                             errors=[previous_output],
                             metrics=self._metrics(iterations, tokens, started),
                         )
                     if all(result.passed for result in checks):
-                        paths = sandbox.modified_paths()
                         check_allowed_paths(paths, task.constraints.allowed_paths or [])
-                        changes = sandbox.file_changes(paths)
                         check_dependency_changes(changes, task.constraints.no_new_dependencies)
-                        check_secrets({path: current for path, (_old, current) in changes.items()})
+                        check_secrets({path: current for path, (_, current) in changes.items()})
                         artifact_path = self.repo_path / "sandbox_runs" / task.run_id / "patch.diff"
-                        check_report_path = artifact_path.with_name("checks.json")
-                        check_report_path.write_text(
-                            self._serialize_check_report(checks) + "\n",
-                            encoding="utf-8",
-                        )
-                        diff_summary, changed_files = self._summarize_changes(changes)
-                        implementation_report_path = artifact_path.with_name("implementation.json")
                         commit = sandbox.commit(
                             f"Implement {task.task_id}: {task.inputs.ticket_id}"
                         )
                         sandbox.export_patch(artifact_path)
                         bundle_path = artifact_path.with_name("task-branch.bundle")
                         sandbox.export_bundle(bundle_path)
-                        implementation_report_path.write_text(
-                            json.dumps(
-                                {
-                                    "task_id": task.task_id,
-                                    "ticket_id": task.inputs.ticket_id,
-                                    "branch": branch,
-                                    "commit": commit,
-                                    "commit_message": (
-                                        f"Implement {task.task_id}: {task.inputs.ticket_id}"
-                                    ),
-                                    "modified_files": changed_files,
-                                    "diff_summary": diff_summary,
-                                    "assumptions_requiring_review": context_assumptions,
-                                },
-                                indent=2,
-                            )
-                            + "\n",
-                            encoding="utf-8",
+                        implementation_report_artifact = self._write_implementation_report(
+                            task=task,
+                            branch=branch,
+                            commit=commit,
+                            status="succeeded",
+                            modified_files=changed_files,
+                            diff_summary=diff_summary,
+                            assumptions=context_assumptions,
+                            checks=check_results,
+                            failure_analysis=failure_analysis,
                         )
                         configured_lint_tools = [
                             name for name in (linter_name, formatter_name) if name is not None
@@ -277,18 +367,8 @@ class BuilderAgent:
                                 uri=str(bundle_path.relative_to(self.repo_path)),
                             )
                         )
-                        artifacts.append(
-                            Artifact(
-                                type="check_report",
-                                uri=str(check_report_path.relative_to(self.repo_path)),
-                            )
-                        )
-                        artifacts.append(
-                            Artifact(
-                                type="implementation_report",
-                                uri=str(implementation_report_path.relative_to(self.repo_path)),
-                            )
-                        )
+                        artifacts.append(current_check_report_artifact)
+                        artifacts.append(implementation_report_artifact)
                         artifacts.append(context_artifact)
                         return self._result(
                             **base_result,
@@ -304,37 +384,92 @@ class BuilderAgent:
                             assumptions=context_assumptions,
                             metrics=self._metrics(iterations, tokens, started),
                         )
+                    if not any(item["repair_actionable"] is True for item in iteration_analysis):
+                        stopped_for_existing_failures = True
+                        break
 
                 failure_details = self._format_check_output(checks)
+                implementation_report_artifact = self._write_implementation_report(
+                    task=task,
+                    branch=branch,
+                    commit=None,
+                    status="failed",
+                    modified_files=changed_files,
+                    diff_summary=diff_summary,
+                    assumptions=context_assumptions,
+                    checks=check_results,
+                    failure_analysis=failure_analysis,
+                )
+                failure_artifacts = [context_artifact]
+                if check_report_artifact is not None:
+                    failure_artifacts.append(check_report_artifact)
+                failure_artifacts.append(implementation_report_artifact)
                 return self._result(
                     **base_result,
                     status="failed",
                     branch=branch,
-                    summary="Checks remained failing after the iteration limit.",
-                    artifacts=[context_artifact],
+                    summary=(
+                        "Checks failed with existing or undiagnosed failures; "
+                        "no unrelated fixes were attempted."
+                        if stopped_for_existing_failures
+                        else "Checks remained failing after the iteration limit."
+                    ),
+                    artifacts=failure_artifacts,
                     assumptions=context_assumptions,
                     errors=[failure_details] if failure_details else [],
                     metrics=self._metrics(iterations, tokens, started),
                 )
         except GuardrailViolation as error:
+            if check_results and implementation_report_artifact is None:
+                implementation_report_artifact = self._write_implementation_report(
+                    task=task,
+                    branch=branch,
+                    commit=commit,
+                    status="blocked_by_guardrail",
+                    modified_files=changed_files,
+                    diff_summary=diff_summary,
+                    assumptions=context_assumptions,
+                    checks=check_results,
+                    failure_analysis=failure_analysis,
+                )
             return self._result(
                 **base_result,
                 status="blocked_by_guardrail",
                 branch=branch,
                 summary="Execution was blocked by a deterministic guardrail.",
-                artifacts=([context_artifact] if context_artifact is not None else []),
+                artifacts=self._report_artifacts(
+                    context_artifact,
+                    check_report_artifact,
+                    implementation_report_artifact,
+                ),
                 assumptions=context_assumptions,
                 errors=[str(error)],
                 metrics=self._metrics(iterations, tokens, started),
             )
         except (OSError, RuntimeError, ValueError) as error:
+            if check_results and implementation_report_artifact is None:
+                implementation_report_artifact = self._write_implementation_report(
+                    task=task,
+                    branch=branch,
+                    commit=commit,
+                    status="failed",
+                    modified_files=changed_files,
+                    diff_summary=diff_summary,
+                    assumptions=context_assumptions,
+                    checks=check_results,
+                    failure_analysis=failure_analysis,
+                )
             return self._result(
                 **base_result,
                 status="failed",
                 branch=branch,
                 commit=commit,
                 summary="Builder execution failed.",
-                artifacts=([context_artifact] if context_artifact is not None else []),
+                artifacts=self._report_artifacts(
+                    context_artifact,
+                    check_report_artifact,
+                    implementation_report_artifact,
+                ),
                 assumptions=context_assumptions,
                 errors=[str(error)],
                 metrics=self._metrics(iterations, tokens, started),
@@ -356,6 +491,59 @@ class BuilderAgent:
             uri=str(report_path.relative_to(self.repo_path)),
         )
 
+    def _write_check_report(
+        self,
+        run_id: str,
+        checks: list[dict[str, object]],
+    ) -> Artifact:
+        report_path = self.repo_path / "sandbox_runs" / run_id / "checks.json"
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
+        return Artifact(
+            type="check_report",
+            uri=str(report_path.relative_to(self.repo_path)),
+        )
+
+    @staticmethod
+    def _report_artifacts(*artifacts: Artifact | None) -> list[Artifact]:
+        return [artifact for artifact in artifacts if artifact is not None]
+
+    def _write_implementation_report(
+        self,
+        task: TaskEnvelope,
+        branch: str,
+        commit: str | None,
+        status: str,
+        modified_files: list[dict[str, int | str]],
+        diff_summary: str,
+        assumptions: list[str],
+        checks: list[dict[str, object]],
+        failure_analysis: list[dict[str, object]],
+    ) -> Artifact:
+        report_path = self.repo_path / "sandbox_runs" / task.run_id / "implementation.json"
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report = {
+            "task_id": task.task_id,
+            "ticket_id": task.inputs.ticket_id,
+            "branch": branch,
+            "commit": commit,
+            "commit_message": (
+                f"Implement {task.task_id}: {task.inputs.ticket_id}" if commit else None
+            ),
+            "status": status,
+            "modified_files": modified_files,
+            "diff_summary": diff_summary,
+            "assumptions_requiring_review": assumptions,
+            "checks": checks,
+            "failed_checks": [check for check in checks if check["passed"] is False],
+            "failure_analysis": failure_analysis,
+        }
+        report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        return Artifact(
+            type="implementation_report",
+            uri=str(report_path.relative_to(self.repo_path)),
+        )
+
     @staticmethod
     def _safe_id(value: object, pattern: str, fallback: str) -> str:
         return value if isinstance(value, str) and re.fullmatch(pattern, value) else fallback
@@ -368,9 +556,15 @@ class BuilderAgent:
         )
 
     @staticmethod
-    def _serialize_check_report(checks: list[CommandResult]) -> str:
-        report = [
+    def _check_report_entries(
+        checks: list[CommandResult],
+        iteration: int,
+        phase: str,
+    ) -> list[dict[str, object]]:
+        return [
             {
+                "iteration": iteration,
+                "phase": phase,
                 "command": list(check.command),
                 "exit_code": check.exit_code,
                 "passed": check.passed,
@@ -379,7 +573,192 @@ class BuilderAgent:
             }
             for check in checks
         ]
-        return json.dumps(report, indent=2)
+
+    @staticmethod
+    def _diagnostic_lines(output: str) -> list[str]:
+        lines = [line.strip() for line in output.splitlines() if line.strip()]
+        diagnostics = [
+            line
+            for line in lines
+            if re.search(
+                r"\b(?:failed|failure|error|assert(?:ion)?(?:error)?|traceback|exception)\b|^E\s",
+                line,
+                re.IGNORECASE,
+            )
+        ]
+        return diagnostics[-5:] or lines[-3:]
+
+    @staticmethod
+    def _failure_signature(output: str) -> tuple[str, ...]:
+        diagnostics = BuilderAgent._diagnostic_lines(output)
+        normalized = []
+        for line in diagnostics:
+            line = re.sub(r"\s+", " ", line).lower()
+            line = re.sub(r"\bin \d+(?:\.\d+)?s\b", "in <duration>s", line)
+            normalized.append(line)
+        return tuple(normalized)
+
+    @staticmethod
+    def _analyze_check_failures(
+        baseline_checks: list[CommandResult],
+        checks: list[CommandResult],
+        iteration: int,
+        modified_paths: list[str],
+        relevant_paths: list[str],
+        relevant_symbols: list[str],
+        task: TaskEnvelope,
+    ) -> list[dict[str, object]]:
+        baseline_by_command = {check.command: check for check in baseline_checks}
+        related_paths = sorted(set(modified_paths) | set(relevant_paths))
+        task_text = " ".join(
+            (
+                task.inputs.task_spec.title,
+                task.inputs.task_spec.description,
+                *task.inputs.task_spec.acceptance,
+            )
+        ).lower()
+        task_terms = {
+            term
+            for term in re.findall(r"[a-z0-9]+", task_text)
+            if len(term) >= 4
+            and term
+            not in {
+                "after",
+                "also",
+                "from",
+                "into",
+                "must",
+                "only",
+                "should",
+                "task",
+                "that",
+                "then",
+                "this",
+                "with",
+            }
+        }
+        analysis: list[dict[str, object]] = []
+
+        for check in checks:
+            baseline = baseline_by_command.get(check.command)
+            if check.passed:
+                if baseline is not None and not baseline.passed:
+                    analysis.append(
+                        {
+                            "iteration": iteration,
+                            "command": list(check.command),
+                            "classification": "resolved_baseline_failure",
+                            "confidence": "moderate",
+                            "root_cause": (
+                                "The check failed before implementation and passed "
+                                "after the change."
+                            ),
+                            "diagnostics": BuilderAgent._diagnostic_lines(baseline.output),
+                            "repair_actionable": False,
+                        }
+                    )
+                continue
+
+            evidence_text = " ".join((*check.command, check.output)).replace("\\", "/").lower()
+            matched_paths = [
+                path for path in related_paths if path.replace("\\", "/").lower() in evidence_text
+            ]
+            matched_symbols = [
+                symbol
+                for symbol in relevant_symbols
+                if re.search(rf"\b{re.escape(symbol.lower())}\b", evidence_text)
+            ]
+            matched_task_terms = [
+                term
+                for term in sorted(task_terms)
+                if re.search(rf"\b{re.escape(term)}\b", evidence_text)
+            ]
+            related_to_task = bool(matched_paths or matched_symbols or matched_task_terms)
+            diagnostics = BuilderAgent._diagnostic_lines(check.output)
+            baseline_failed = baseline is not None and not baseline.passed
+            same_failure = (
+                BuilderAgent._failure_signature(baseline.output)
+                == BuilderAgent._failure_signature(check.output)
+                if baseline_failed
+                else None
+            )
+
+            if baseline is None or baseline.tool_unavailable:
+                classification = "undetermined"
+                confidence = "low"
+                actionable = False
+                cause = "No usable baseline result exists for this check."
+            elif baseline.passed:
+                classification = "likely_implementation_related"
+                confidence = "moderate"
+                actionable = True
+                cause = "The baseline passed; this diagnostic appeared after implementation."
+            elif same_failure and related_to_task:
+                classification = "pre_existing_task_related"
+                confidence = "moderate"
+                actionable = True
+                cause = "The same failure existed at baseline and is associated with task context."
+            elif same_failure:
+                classification = "pre_existing_unrelated"
+                confidence = "high"
+                actionable = False
+                cause = "The same failure was present at baseline and does not match task context."
+            elif related_to_task:
+                classification = "changed_task_related_failure"
+                confidence = "low"
+                actionable = True
+                cause = "The failure changed from baseline and mentions task-related code or terms."
+            else:
+                classification = "undetermined"
+                confidence = "low"
+                actionable = False
+                cause = "The failure changed from baseline, but its cause is not attributable."
+
+            if diagnostics:
+                cause = f"{cause} Diagnostic: {'; '.join(diagnostics)}"
+            analysis.append(
+                {
+                    "iteration": iteration,
+                    "command": list(check.command),
+                    "classification": classification,
+                    "confidence": confidence,
+                    "root_cause": cause,
+                    "diagnostics": diagnostics,
+                    "baseline_failed": baseline_failed,
+                    "same_failure_as_baseline": same_failure,
+                    "related_paths_in_output": matched_paths,
+                    "related_symbols_in_output": matched_symbols,
+                    "task_terms_in_output": matched_task_terms,
+                    "repair_actionable": actionable,
+                }
+            )
+        return analysis
+
+    @staticmethod
+    def _format_repair_feedback(
+        checks: list[CommandResult],
+        failure_analysis: list[dict[str, object]],
+    ) -> str:
+        actionable_commands = {
+            tuple(item["command"]) for item in failure_analysis if item["repair_actionable"] is True
+        }
+        actionable_checks = [
+            check for check in checks if not check.passed and check.command in actionable_commands
+        ]
+        feedback = (
+            "Repair only the failures below that analysis identifies as likely related "
+            "to this implementation. Do not edit unrelated code to resolve baseline "
+            "failures.\n" + BuilderAgent._format_check_output(actionable_checks)
+        )
+        unrelated = [
+            item for item in failure_analysis if item["classification"] == "pre_existing_unrelated"
+        ]
+        if unrelated:
+            feedback += (
+                "\nOther failures matched the baseline and appear unrelated; do not "
+                "change code to address them."
+            )
+        return feedback
 
     @staticmethod
     def _summarize_changes(

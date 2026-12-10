@@ -78,7 +78,9 @@ directly to the user's checked-out branch.
   preserves the task branch after temporary workspace cleanup. The
   implementation report lists modified paths, insertion and deletion counts,
   a diff summary, and assumptions for human review. Clarification results also
-  include the context report.
+  include the context report. The implementation report includes every lint,
+  formatting, and test result with captured output across repair attempts;
+  unsuccessful checks are never reported as a successful implementation.
 
 ## Consequences
 

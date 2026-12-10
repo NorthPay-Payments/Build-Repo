@@ -137,6 +137,19 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path, monkeypatch):
     assert implementation_report["diff_summary"] == (
         "1 file(s) changed, 1 insertion(s)(+), 1 deletion(s)(-)"
     )
+    assert [(check["phase"], check["iteration"]) for check in implementation_report["checks"]] == [
+        ("baseline", 0),
+        ("baseline", 0),
+        ("implementation", 1),
+        ("implementation", 1),
+        ("implementation", 2),
+        ("implementation", 2),
+    ]
+    assert [item["classification"] for item in implementation_report["failure_analysis"]] == [
+        "pre_existing_task_related",
+        "resolved_baseline_failure",
+    ]
+    assert len(implementation_report["failed_checks"]) == 2
     assert implementation_report["modified_files"] == [
         {"path": "src/northpay/refunds.py", "insertions": 1, "deletions": 1}
     ]
@@ -144,7 +157,13 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path, monkeypatch):
         artifact for artifact in result.artifacts if artifact.type == "check_report"
     )
     check_report = json.loads((repo / check_report_artifact.uri).read_text())
-    assert all(check["passed"] and check["exit_code"] == 0 for check in check_report)
+    assert any(not check["passed"] and check["iteration"] == 1 for check in check_report)
+    assert any(check["phase"] == "baseline" for check in check_report)
+    assert all(
+        check["passed"] and check["exit_code"] == 0
+        for check in check_report
+        if check["iteration"] == 2
+    )
     assert all("command" in check and "output" in check for check in check_report)
 
 
@@ -206,7 +225,126 @@ def test_agent_reports_missing_development_tool(tmp_path):
     assert "required project development tool is unavailable" in result.outputs.summary.lower()
     assert "missing-linter-command" in "\n".join(result.errors)
     assert "(exit 127)" in "\n".join(result.errors)
+    assert client.calls == 0
+    check_report_artifact = next(
+        artifact for artifact in result.artifacts if artifact.type == "check_report"
+    )
+    check_report = json.loads((repo / check_report_artifact.uri).read_text())
+    implementation_report_artifact = next(
+        artifact for artifact in result.artifacts if artifact.type == "implementation_report"
+    )
+    implementation_report = json.loads((repo / implementation_report_artifact.uri).read_text())
+    assert check_report[0]["tool_unavailable"]
+    assert check_report[0]["phase"] == "baseline"
+    assert implementation_report["status"] == "failed"
+    assert implementation_report["failed_checks"][0]["tool_unavailable"]
+
+
+def test_agent_reports_failed_unit_tests_without_claiming_success(tmp_path):
+    repo = _repository(tmp_path)
+    client = MockLLMClient([GenerationResponse(patch=FIXING_PATCH, tokens=1)])
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        lint_command=(sys.executable, "-c", "pass"),
+        test_command=(
+            sys.executable,
+            "-c",
+            "print('unit failure output'); raise SystemExit(1)",
+        ),
+        approval_context=_approval(),
+    )
+
+    result = agent.run(validate_task_envelope(_task(max_iterations=1)))
+
+    assert result.status == "failed"
+    assert result.outputs.commit is None
+    assert "unit failure output" in "\n".join(result.errors)
+    check_report_artifact = next(
+        artifact for artifact in result.artifacts if artifact.type == "check_report"
+    )
+    check_report = json.loads((repo / check_report_artifact.uri).read_text())
+    failed_test = next(
+        check
+        for check in check_report
+        if not check["passed"] and check["phase"] == "implementation"
+    )
+    assert failed_test["command"][1:3] == [
+        "-c",
+        "print('unit failure output'); raise SystemExit(1)",
+    ]
+    assert "unit failure output" in failed_test["output"]
+    implementation_report_artifact = next(
+        artifact for artifact in result.artifacts if artifact.type == "implementation_report"
+    )
+    implementation_report = json.loads((repo / implementation_report_artifact.uri).read_text())
+    assert implementation_report["status"] == "failed"
+    assert implementation_report["checks"] == check_report
+    assert len(implementation_report["failed_checks"]) == 2
+    assert implementation_report["failure_analysis"][-1]["classification"] == (
+        "pre_existing_unrelated"
+    )
     assert client.calls == 1
+
+
+def test_agent_identifies_check_failure_introduced_by_implementation(tmp_path):
+    repo = _repository(tmp_path)
+    client = MockLLMClient([GenerationResponse(patch=FIXING_PATCH, tokens=1)])
+    test_script = (
+        "from pathlib import Path;"
+        "source=Path('src/northpay/refunds.py').read_text();"
+        "assert 'return 0 < amount < original_amount' in source"
+    )
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        lint_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-c", test_script),
+        approval_context=_approval(),
+    )
+
+    result = agent.run(validate_task_envelope(_task(max_iterations=1)))
+
+    assert result.status == "failed"
+    assert result.outputs.commit is None
+    assert client.calls == 1
+    implementation_report_artifact = next(
+        artifact for artifact in result.artifacts if artifact.type == "implementation_report"
+    )
+    implementation_report = json.loads((repo / implementation_report_artifact.uri).read_text())
+    analysis = implementation_report["failure_analysis"][-1]
+    assert analysis["classification"] == "likely_implementation_related"
+    assert analysis["confidence"] == "moderate"
+    assert "AssertionError" in analysis["root_cause"]
+
+
+def test_agent_does_not_retry_for_unrelated_existing_failure(tmp_path):
+    repo = _repository(tmp_path)
+    client = MockLLMClient([GenerationResponse(patch=FIXING_PATCH, tokens=1)])
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        lint_command=(sys.executable, "-c", "pass"),
+        test_command=(
+            sys.executable,
+            "-c",
+            "print('legacy failure in tests/test_legacy.py'); raise SystemExit(1)",
+        ),
+        approval_context=_approval(),
+    )
+
+    result = agent.run(validate_task_envelope(_task()))
+
+    assert result.status == "failed"
+    assert client.calls == 1
+    assert "no unrelated fixes were attempted" in result.outputs.summary
+    implementation_report_artifact = next(
+        artifact for artifact in result.artifacts if artifact.type == "implementation_report"
+    )
+    implementation_report = json.loads((repo / implementation_report_artifact.uri).read_text())
+    assert implementation_report["failure_analysis"][-1]["classification"] == (
+        "pre_existing_unrelated"
+    )
 
 
 def test_agent_rejects_missing_or_denied_approval_before_generation(tmp_path):

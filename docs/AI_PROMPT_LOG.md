@@ -107,6 +107,35 @@ were reviewed directly.
   artifact with changed paths, insertion/deletion counts, aggregate diff
   summary, and review assumptions.
 
+### 10. Automated lint and unit-test reporting
+
+- **User story:** As a Builder Agent, run configured lint and unit tests after
+  implementation so potential issues are found before the Test Agent reviews
+  the change.
+- **Acceptance criteria:** Run configured checks; record passing and failing
+  outcomes and captured diagnostics; include them in the implementation
+  report; never report success when required checks fail.
+- **Result:** Check outcomes are recorded per repair iteration in the check
+  report and implementation report. Missing tools and failed checks return
+  `failed` with captured output and without a success commit.
+
+### 11. Diagnosing check failures
+
+- **User prompt:** Asked to improve the Builder Agent using additional
+  criteria; the available summary specifies analyzing lint and test failures,
+  identifying likely causes, distinguishing implementation regressions from
+  pre-existing failures where possible, and avoiding unrelated fixes.
+- **Acceptance criteria:** Capture checks on the untouched task branch; compare
+  baseline and implementation outcomes; report failure classification,
+  likely cause, confidence, and task-relatedness evidence; repair likely
+  regressions and relevant pre-existing failures; stop rather than edit
+  unrelated code when a failure is confidently unrelated; report unresolved
+  attribution without claiming certainty.
+- **Result:** Added baseline and per-iteration check records, heuristic
+  failure analysis, actionable repair feedback, and pre-check scope/dependency/
+  secret guardrails. Added focused regression tests and updated the Builder
+  contract. See the latest validation results below.
+
 ## Validation notes
 
 - Focused command:
@@ -135,3 +164,23 @@ were reviewed directly.
   `budget.max_seconds: 120.5` despite the integer schema; two tests expect the
   stale “Invalid task envelope” wording. The skipped Gemini acceptance test
   makes no live API request.
+- Check-outcome reporting: `.venv/bin/pytest -q
+  tests/unit/test_repair_loop.py tests/unit/test_sandbox.py
+  tests/unit/test_llm_client.py -k 'not rejects_incomplete_task'` — **23
+  passed, 2 deselected**. Acceptance repair-history tests: **19 passed,
+  1 skipped, 4 deselected**. Ruff lint/format and `git diff --check` passed.
+- Final full suite: **76 passed, 5 failed, 1 skipped**. The five failures are
+  the two out-of-scope/dependency-before-check acceptance cases, one
+  non-integer timeout fixture, and two stale validation-message assertions.
+- Builder check-failure analysis:
+  `.venv/bin/pytest -q tests/unit/test_repair_loop.py tests/acceptance/test_build_team_acceptance.py -k 'not incomplete_task'`
+  — **23 passed, 1 skipped, 2 deselected**. Pre-check acceptance guardrails:
+  `.venv/bin/pytest -q tests/acceptance/test_build_team_acceptance.py -k 'b04 or b05'`
+  — **2 passed, 11 deselected**.
+- Full suite after this change: `.venv/bin/pytest -q` — **80 passed, 3
+  failed, 1 skipped**. Remaining failures are the existing fixture with
+  `budget.max_seconds: 120.5` despite the integer schema and two stale
+  “Invalid task envelope” assertions. The skipped Gemini acceptance test makes
+  no live API call.
+- Ruff lint/format and `git diff --check` pass. Pylance found no syntax errors;
+  changed report-writing signatures are compatible with all call sites.
