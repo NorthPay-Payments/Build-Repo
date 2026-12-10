@@ -107,6 +107,18 @@ were reviewed directly.
   artifact with changed paths, insertion/deletion counts, aggregate diff
   summary, and review assumptions.
 
+### 10. Automated lint and unit-test reporting
+
+- **User story:** As a Builder Agent, run configured lint and unit tests after
+  implementation so potential issues are found before the Test Agent reviews
+  the change.
+- **Acceptance criteria:** Run configured checks; record passing and failing
+  outcomes and captured diagnostics; include them in the implementation
+  report; never report success when required checks fail.
+- **Result:** Check outcomes are recorded per repair iteration in the check
+  report and implementation report. Missing tools and failed checks return
+  `failed` with captured output and without a success commit.
+
 ## Validation notes
 
 - Focused command:

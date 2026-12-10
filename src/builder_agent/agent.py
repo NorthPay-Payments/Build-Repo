@@ -83,7 +83,12 @@ class BuilderAgent:
         tokens = 0
         artifacts: list[Artifact] = []
         context_artifact: Artifact | None = None
+        check_report_artifact: Artifact | None = None
         context_assumptions: list[str] = []
+        check_results: list[dict[str, object]] = []
+        changed_files: list[dict[str, int | str]] = []
+        diff_summary = "No modified files."
+        implementation_report_artifact: Artifact | None = None
         branch = task.inputs.repo_ref.branch
         commit: str | None = None
         try:
@@ -203,6 +208,16 @@ class BuilderAgent:
                     )
                     sandbox.apply_patch(response.patch)
                     checks = sandbox.run_checks()
+                    previous_output = self._format_check_output(checks)
+                    check_results.extend(self._check_report_entries(checks, iteration))
+                    current_check_report_artifact = self._write_check_report(
+                        task.run_id,
+                        check_results,
+                    )
+                    check_report_artifact = current_check_report_artifact
+                    paths = sandbox.modified_paths()
+                    changes = sandbox.file_changes(paths)
+                    diff_summary, changed_files = self._summarize_changes(changes)
                     check_budget(
                         tokens=tokens,
                         seconds=time.monotonic() - started,
@@ -211,56 +226,51 @@ class BuilderAgent:
                         max_seconds=task.budget.max_seconds,
                         max_iterations=task.constraints.max_iterations,
                     )
-                    previous_output = self._format_check_output(checks)
                     if any(check.tool_unavailable for check in checks):
+                        implementation_report_artifact = self._write_implementation_report(
+                            task=task,
+                            branch=branch,
+                            commit=None,
+                            status="failed",
+                            modified_files=changed_files,
+                            diff_summary=diff_summary,
+                            assumptions=context_assumptions,
+                            checks=check_results,
+                        )
                         return self._result(
                             **base_result,
                             status="failed",
                             branch=branch,
                             summary="A required project development tool is unavailable.",
-                            artifacts=[context_artifact],
+                            artifacts=[
+                                context_artifact,
+                                current_check_report_artifact,
+                                implementation_report_artifact,
+                            ],
                             assumptions=context_assumptions,
                             errors=[previous_output],
                             metrics=self._metrics(iterations, tokens, started),
                         )
                     if all(result.passed for result in checks):
-                        paths = sandbox.modified_paths()
                         check_allowed_paths(paths, task.constraints.allowed_paths or [])
-                        changes = sandbox.file_changes(paths)
                         check_dependency_changes(changes, task.constraints.no_new_dependencies)
                         check_secrets({path: current for path, (_old, current) in changes.items()})
                         artifact_path = self.repo_path / "sandbox_runs" / task.run_id / "patch.diff"
-                        check_report_path = artifact_path.with_name("checks.json")
-                        check_report_path.write_text(
-                            self._serialize_check_report(checks) + "\n",
-                            encoding="utf-8",
-                        )
-                        diff_summary, changed_files = self._summarize_changes(changes)
-                        implementation_report_path = artifact_path.with_name("implementation.json")
                         commit = sandbox.commit(
                             f"Implement {task.task_id}: {task.inputs.ticket_id}"
                         )
                         sandbox.export_patch(artifact_path)
                         bundle_path = artifact_path.with_name("task-branch.bundle")
                         sandbox.export_bundle(bundle_path)
-                        implementation_report_path.write_text(
-                            json.dumps(
-                                {
-                                    "task_id": task.task_id,
-                                    "ticket_id": task.inputs.ticket_id,
-                                    "branch": branch,
-                                    "commit": commit,
-                                    "commit_message": (
-                                        f"Implement {task.task_id}: {task.inputs.ticket_id}"
-                                    ),
-                                    "modified_files": changed_files,
-                                    "diff_summary": diff_summary,
-                                    "assumptions_requiring_review": context_assumptions,
-                                },
-                                indent=2,
-                            )
-                            + "\n",
-                            encoding="utf-8",
+                        implementation_report_artifact = self._write_implementation_report(
+                            task=task,
+                            branch=branch,
+                            commit=commit,
+                            status="succeeded",
+                            modified_files=changed_files,
+                            diff_summary=diff_summary,
+                            assumptions=context_assumptions,
+                            checks=check_results,
                         )
                         configured_lint_tools = [
                             name for name in (linter_name, formatter_name) if name is not None
@@ -277,18 +287,8 @@ class BuilderAgent:
                                 uri=str(bundle_path.relative_to(self.repo_path)),
                             )
                         )
-                        artifacts.append(
-                            Artifact(
-                                type="check_report",
-                                uri=str(check_report_path.relative_to(self.repo_path)),
-                            )
-                        )
-                        artifacts.append(
-                            Artifact(
-                                type="implementation_report",
-                                uri=str(implementation_report_path.relative_to(self.repo_path)),
-                            )
-                        )
+                        artifacts.append(current_check_report_artifact)
+                        artifacts.append(implementation_report_artifact)
                         artifacts.append(context_artifact)
                         return self._result(
                             **base_result,
@@ -306,35 +306,79 @@ class BuilderAgent:
                         )
 
                 failure_details = self._format_check_output(checks)
+                implementation_report_artifact = self._write_implementation_report(
+                    task=task,
+                    branch=branch,
+                    commit=None,
+                    status="failed",
+                    modified_files=changed_files,
+                    diff_summary=diff_summary,
+                    assumptions=context_assumptions,
+                    checks=check_results,
+                )
+                failure_artifacts = [context_artifact]
+                if check_report_artifact is not None:
+                    failure_artifacts.append(check_report_artifact)
+                failure_artifacts.append(implementation_report_artifact)
                 return self._result(
                     **base_result,
                     status="failed",
                     branch=branch,
                     summary="Checks remained failing after the iteration limit.",
-                    artifacts=[context_artifact],
+                    artifacts=failure_artifacts,
                     assumptions=context_assumptions,
                     errors=[failure_details] if failure_details else [],
                     metrics=self._metrics(iterations, tokens, started),
                 )
         except GuardrailViolation as error:
+            if check_results and implementation_report_artifact is None:
+                implementation_report_artifact = self._write_implementation_report(
+                    task=task,
+                    branch=branch,
+                    commit=commit,
+                    status="blocked_by_guardrail",
+                    modified_files=changed_files,
+                    diff_summary=diff_summary,
+                    assumptions=context_assumptions,
+                    checks=check_results,
+                )
             return self._result(
                 **base_result,
                 status="blocked_by_guardrail",
                 branch=branch,
                 summary="Execution was blocked by a deterministic guardrail.",
-                artifacts=([context_artifact] if context_artifact is not None else []),
+                artifacts=self._report_artifacts(
+                    context_artifact,
+                    check_report_artifact,
+                    implementation_report_artifact,
+                ),
                 assumptions=context_assumptions,
                 errors=[str(error)],
                 metrics=self._metrics(iterations, tokens, started),
             )
         except (OSError, RuntimeError, ValueError) as error:
+            if check_results and implementation_report_artifact is None:
+                implementation_report_artifact = self._write_implementation_report(
+                    task=task,
+                    branch=branch,
+                    commit=commit,
+                    status="failed",
+                    modified_files=changed_files,
+                    diff_summary=diff_summary,
+                    assumptions=context_assumptions,
+                    checks=check_results,
+                )
             return self._result(
                 **base_result,
                 status="failed",
                 branch=branch,
                 commit=commit,
                 summary="Builder execution failed.",
-                artifacts=([context_artifact] if context_artifact is not None else []),
+                artifacts=self._report_artifacts(
+                    context_artifact,
+                    check_report_artifact,
+                    implementation_report_artifact,
+                ),
                 assumptions=context_assumptions,
                 errors=[str(error)],
                 metrics=self._metrics(iterations, tokens, started),
@@ -356,6 +400,57 @@ class BuilderAgent:
             uri=str(report_path.relative_to(self.repo_path)),
         )
 
+    def _write_check_report(
+        self,
+        run_id: str,
+        checks: list[dict[str, object]],
+    ) -> Artifact:
+        report_path = self.repo_path / "sandbox_runs" / run_id / "checks.json"
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
+        return Artifact(
+            type="check_report",
+            uri=str(report_path.relative_to(self.repo_path)),
+        )
+
+    @staticmethod
+    def _report_artifacts(*artifacts: Artifact | None) -> list[Artifact]:
+        return [artifact for artifact in artifacts if artifact is not None]
+
+    def _write_implementation_report(
+        self,
+        task: TaskEnvelope,
+        branch: str,
+        commit: str | None,
+        status: str,
+        modified_files: list[dict[str, int | str]],
+        diff_summary: str,
+        assumptions: list[str],
+        checks: list[dict[str, object]],
+    ) -> Artifact:
+        report_path = self.repo_path / "sandbox_runs" / task.run_id / "implementation.json"
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report = {
+            "task_id": task.task_id,
+            "ticket_id": task.inputs.ticket_id,
+            "branch": branch,
+            "commit": commit,
+            "commit_message": (
+                f"Implement {task.task_id}: {task.inputs.ticket_id}" if commit else None
+            ),
+            "status": status,
+            "modified_files": modified_files,
+            "diff_summary": diff_summary,
+            "assumptions_requiring_review": assumptions,
+            "checks": checks,
+            "failed_checks": [check for check in checks if check["passed"] is False],
+        }
+        report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        return Artifact(
+            type="implementation_report",
+            uri=str(report_path.relative_to(self.repo_path)),
+        )
+
     @staticmethod
     def _safe_id(value: object, pattern: str, fallback: str) -> str:
         return value if isinstance(value, str) and re.fullmatch(pattern, value) else fallback
@@ -368,9 +463,13 @@ class BuilderAgent:
         )
 
     @staticmethod
-    def _serialize_check_report(checks: list[CommandResult]) -> str:
-        report = [
+    def _check_report_entries(
+        checks: list[CommandResult],
+        iteration: int,
+    ) -> list[dict[str, object]]:
+        return [
             {
+                "iteration": iteration,
                 "command": list(check.command),
                 "exit_code": check.exit_code,
                 "passed": check.passed,
@@ -379,7 +478,6 @@ class BuilderAgent:
             }
             for check in checks
         ]
-        return json.dumps(report, indent=2)
 
     @staticmethod
     def _summarize_changes(

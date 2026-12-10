@@ -269,7 +269,10 @@ def test_b06_failed_checks_trigger_repair(api_repo, task):
     assert "AssertionError" in model.calls[1]["feedback"]
     reports = [api_repo / a.uri for a in result.artifacts if a.type == "check_report"]
     assert reports and reports[0].is_file()
-    assert all(entry["passed"] for entry in json.loads(reports[0].read_text()))
+    checks = json.loads(reports[0].read_text())
+    assert any(entry["iteration"] == 1 and not entry["passed"] for entry in checks)
+    assert any(entry["iteration"] == 2 and entry["passed"] for entry in checks)
+    assert all(entry["passed"] for entry in checks if entry["iteration"] == 2)
 
 
 def test_b07_builder_stops_at_iteration_limit(api_repo, task):

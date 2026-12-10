@@ -116,7 +116,10 @@ These values are examples, not measured results.
   source contents.
 - `implementation_report` records the task and ticket IDs, task branch, full
   commit hash and subject, changed paths with insertion/deletion counts, an
-  aggregate diff summary, and assumptions requiring human review.
+  aggregate diff summary, assumptions requiring human review, and every
+  linter/formatter/test result with command, exit code, pass status, and captured
+  output. Failed checks are listed explicitly and cannot produce a succeeded
+  result.
 - `git_bundle` preserves the committed task branch after the temporary sandbox
   is removed. The patch is exported after commit so it contains the committed
   changes.

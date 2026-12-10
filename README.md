@@ -37,9 +37,12 @@ result envelope.
 
 The successful result reports the task branch and full commit hash. Its
 `implementation_report` artifact lists changed files, per-file insertion and
-deletion counts, a diff summary, and assumptions that need human review. Commit
-subjects include both the task ID and ticket ID. A verified Git bundle preserves
-the committed task branch after the temporary sandbox is removed.
+deletion counts, a diff summary, assumptions that need human review, and every
+lint, formatter, and test result with captured output across repair attempts.
+Failed check runs produce a failed result and report; they are never reported as
+successful. Commit subjects include both the task ID and ticket ID. A verified
+Git bundle preserves the committed task branch after the temporary sandbox is
+removed.
 
 Development checks are selected from the repository's existing configuration.
 This project uses Ruff lint (`ruff check .`), Ruff formatting
