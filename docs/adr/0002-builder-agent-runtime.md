@@ -43,15 +43,23 @@ directly to the user's checked-out branch.
 - Gemini Developer API mode is opt-in through `LLM_MODE=gemini`, with
   credentials and model selection supplied through `GEMINI_API_KEY` and
   `GEMINI_MODEL`. The CLI constructs the Gemini client only for Gemini mode.
-- A Gemini request includes the task envelope and previous check output. It
-  currently does not include repository source files, so the model may lack
-  context needed to produce a usable patch.
+- Before generation, the Builder Agent selects task-relevant source files and
+  project convention files, extracts Python symbols and imports, and gathers
+  declared dependency names. The bounded context is passed through the
+  `LLMClient` protocol to the model adapter.
+- Relevant files with recognizable secret material are withheld. The Gemini
+  adapter also checks the assembled prompt before sending it.
 
 ### Execution and isolation
 
 - [`agent.py`](../../src/builder_agent/agent.py) validates the task and
   approval, checks branch and path constraints, discovers project tools, and
   manages the generation/repair loop and result envelope.
+- [`repository_context.py`](../../src/builder_agent/repository_context.py)
+  ranks repository files using task text, paths, symbols, imports, and source
+  contents. It detects explicit path/dependency conflicts and missing context
+  before generation. The agent reports selected context metadata in a
+  `context_report` artifact under `sandbox_runs/`.
 - [`sandbox.py`](../../src/builder_agent/sandbox.py) clones the local
   repository into a temporary directory, checks out or creates the task branch,
   removes its remote and branch upstream, and runs checks with a restricted
@@ -63,23 +71,25 @@ directly to the user's checked-out branch.
   configured lint, formatting, and test commands without installing tools.
 - [`guardrails.py`](../../src/builder_agent/guardrails.py) enforces protected
   branch, allowed path, dependency, secret, and execution-budget rules.
-- Successful runs export a patch and check report under `sandbox_runs/` and
-  return task-branch and commit information in the result envelope.
+- Successful runs export a patch, check report, and context report under
+  `sandbox_runs/` and return task-branch and commit information in the result
+  envelope. Clarification results also include the context report.
 
 ## Consequences
 
 - Contract validation and deterministic approval checks happen before code
   generation, while tests can use the mock client without model credentials or
   network access.
-- Live Gemini runs transmit task details and prior check output to Google's
-  Gemini Developer API; callers should avoid including information they are
-  not authorized to send to that service.
+- Live Gemini runs transmit task details, prior check output, selected source
+  snippets, and project convention files to Google's Gemini Developer API.
+  Callers should avoid including information they are not authorized to send
+  to that service.
 - Generated patches are checked in a temporary clone and constrained by the
   task's allowed paths and other guardrails before a result is reported.
 - The temporary clone does not prevent all host or network access. Stronger
   isolation would require an OS-level sandbox or equivalent execution boundary.
-- Gemini generation currently lacks repository source context; improving that
-  context is a separate architectural change.
+- Context matching is heuristic and bounded. It can miss semantically related
+  files; clarification and the context report make uncertainty visible.
 
 ## Alternatives considered
 

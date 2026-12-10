@@ -70,8 +70,8 @@ were reviewed directly.
 - **Result:** Added an opt-in Gemini Developer API client using the Google
   Gen AI SDK. Configuration uses `LLM_MODE=gemini`, `GEMINI_API_KEY`, and
   `GEMINI_MODEL`; mock mode remains the default. No live API request was made
-  during implementation or validation. The Gemini prompt currently receives
-  the task envelope and previous check output, not repository source files.
+  during implementation or validation. A later prompt added repository context
+  to Gemini requests; see entry 8.
 
 ### 7. Create this log
 
@@ -79,13 +79,31 @@ were reviewed directly.
 - **Result:** Created this retrospective prompt log from the available
   conversation and screenshot content.
 
+### 8. Task-relevant repository context
+
+- **User story:** As a Builder Agent, identify existing files and components
+  relevant to a task so requested changes avoid unrelated code.
+- **Acceptance criteria:** Identify relevant source files; inspect existing
+  implementations; identify functions, classes, and dependencies; consider
+  project conventions and task constraints; report assumptions or missing
+  information before proceeding when necessary.
+- **Result:** Added bounded, task-specific file selection and context metadata
+  (symbols, imports, dependencies, and conventions) before generation.
+  Explicit missing paths and detected constraint conflicts return
+  `needs_clarification` without generating a patch. A `context_report` artifact
+  records the findings. Potential secrets are withheld from model context.
+
 ## Validation notes
 
-- Gemini client and CLI unit tests: **7 passed**.
-- Remaining test suite with the unrelated known failures excluded:
-  **55 passed, 3 deselected**.
-- Full test suite: **55 passed, 3 failed**. One existing fixture uses
-  `budget.max_seconds: 120.5` although the schema requires an integer; two
-  tests expect the old “Invalid task envelope” message rather than the current
-  schema-validation error.
-- Ruff checks and formatting checks for the Gemini changes passed.
+- Focused command:
+  `.venv/bin/pytest -q tests/unit/test_repository_context.py tests/unit/test_llm_client.py tests/unit/test_repair_loop.py tests/unit/test_repository_inspector.py -k 'not incomplete_task'`
+  — **26 passed, 2 deselected**.
+- Ruff lint, Ruff formatting, and `git diff --check` passed for the changed
+  Python files.
+- Full command `.venv/bin/pytest -q` — **65 passed, 3 failed**. One existing
+  fixture uses `budget.max_seconds: 120.5` although the schema requires an
+  integer; two existing tests expect the old “Invalid task envelope” message
+  rather than the schema-specific error. These are unrelated to repository
+  context.
+- Pylance checks were attempted but the workspace Pylance service returned a
+  transport error; no Pylance result is claimed.

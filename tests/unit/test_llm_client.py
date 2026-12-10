@@ -8,7 +8,9 @@ import pytest
 
 import builder_agent.cli as cli
 from builder_agent.contracts import load_task_envelope
+from builder_agent.guardrails import GuardrailViolation
 from builder_agent.llm_client import GeminiLLMClient, LLMConfiguration, MockLLMClient
+from builder_agent.repository_context import ContextFile, RepositoryContext
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -104,8 +106,30 @@ def test_gemini_client_sends_task_and_returns_patch_without_network() -> None:
     )
     fake_client = FakeGeminiClient(response)
     client = GeminiLLMClient("test-key", "test-model", client=fake_client)
+    repository_context = RepositoryContext(
+        relevant_files=(
+            ContextFile(
+                path="src/northpay/refunds.py",
+                score=100,
+                symbols=("validate_refund",),
+                imports=("decimal",),
+                content="def validate_refund(amount): ...",
+                truncated=False,
+            ),
+        ),
+        conventions=(),
+        dependencies=("pytest",),
+        assumptions=(),
+        missing_information=(),
+        constraint_conflicts=(),
+    )
 
-    generated = client.generate(task, iteration=2, previous_output="pytest failed")
+    generated = client.generate(
+        task,
+        iteration=2,
+        previous_output="pytest failed",
+        context=repository_context,
+    )
 
     assert generated.patch == "diff --git a/example.py b/example.py"
     assert generated.tokens == 19
@@ -117,6 +141,7 @@ def test_gemini_client_sends_task_and_returns_patch_without_network() -> None:
     assert request["task"]["inputs"]["ticket_id"] == "NP-101"
     assert request["iteration"] == 2
     assert request["previous_check_output"] == "pytest failed"
+    assert request["repository_context"]["relevant_files"][0]["path"] == "src/northpay/refunds.py"
 
     client.close()
     assert fake_client.closed
@@ -141,6 +166,38 @@ def test_gemini_client_rejects_missing_patch_or_usage_metadata() -> None:
         missing_patch.generate(task, iteration=1, previous_output="")
     with pytest.raises(RuntimeError, match="omitted token usage"):
         missing_usage.generate(task, iteration=1, previous_output="")
+
+
+def test_gemini_client_blocks_secret_context_before_request() -> None:
+    task = load_task_envelope(ROOT / "fixtures/mock_inputs/np-101-task.json")
+    fake_client = FakeGeminiClient(
+        SimpleNamespace(
+            text="diff --git a/example.py b/example.py",
+            usage_metadata=SimpleNamespace(total_token_count=1),
+        )
+    )
+    client = GeminiLLMClient("test-key", "test-model", client=fake_client)
+    context = RepositoryContext(
+        relevant_files=(
+            ContextFile(
+                path="src/northpay/refunds.py",
+                score=100,
+                symbols=("validate_refund",),
+                imports=(),
+                content="api_key = 'abcdefghijklmnopqrstuvwxyz'",
+                truncated=False,
+            ),
+        ),
+        conventions=(),
+        dependencies=(),
+        assumptions=(),
+        missing_information=(),
+        constraint_conflicts=(),
+    )
+
+    with pytest.raises(GuardrailViolation, match="Potential secret detected"):
+        client.generate(task, 1, "", context)
+    assert fake_client.models.model is None
 
 
 def test_gemini_client_requires_api_key() -> None:

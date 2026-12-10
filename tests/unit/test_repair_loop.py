@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from builder_agent.approval import ApprovalContext
 from builder_agent.agent import BuilderAgent
+from builder_agent.approval import ApprovalContext
 from builder_agent.contracts import validate_task_envelope
 from builder_agent.llm_client import GenerationResponse, MockLLMClient
 
@@ -202,6 +202,52 @@ def test_agent_rejects_ticket_outside_approved_scope(tmp_path):
 
     assert result.status == "blocked_by_guardrail"
     assert "not included in the approved plan" in result.errors[0]
+    assert client.calls == 0
+
+
+def test_agent_reports_context_conflict_before_generation(tmp_path):
+    repo = _repository(tmp_path)
+    payload = _task()
+    payload["inputs"]["task_spec"]["description"] = (
+        "Fix the existing implementation in `src/northpay/refunds.py`."
+    )
+    payload["constraints"]["allowed_paths"] = ["tests/"]
+    client = MockLLMClient()
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        approval_context=_approval(),
+    )
+
+    result = agent.run(validate_task_envelope(payload))
+
+    assert result.status == "needs_clarification"
+    assert "outside the allowed_paths" in result.errors[0]
+    assert client.calls == 0
+    context_report = next(
+        artifact for artifact in result.artifacts if artifact.type == "context_report"
+    )
+    report = json.loads((repo / context_report.uri).read_text(encoding="utf-8"))
+    assert "src/northpay/refunds.py" in {item["path"] for item in report["relevant_files"]}
+
+
+def test_agent_reports_missing_referenced_file_before_generation(tmp_path):
+    repo = _repository(tmp_path)
+    payload = _task()
+    payload["inputs"]["task_spec"]["description"] = (
+        "Modify the existing implementation in `src/northpay/missing.py`."
+    )
+    client = MockLLMClient()
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        approval_context=_approval(),
+    )
+
+    result = agent.run(validate_task_envelope(payload))
+
+    assert result.status == "needs_clarification"
+    assert "src/northpay/missing.py" in result.errors[0]
     assert client.calls == 0
 
 

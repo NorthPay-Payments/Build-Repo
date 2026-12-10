@@ -90,9 +90,7 @@ def _walk_files(root: Path) -> list[Path]:
     for current, directories, filenames in os.walk(
         root, followlinks=False, onerror=raise_walk_error
     ):
-        directories[:] = sorted(
-            name for name in directories if name not in _EXCLUDED_DIRECTORIES
-        )
+        directories[:] = sorted(name for name in directories if name not in _EXCLUDED_DIRECTORIES)
         current_path = Path(current)
         files.extend(
             current_path / filename
@@ -100,6 +98,14 @@ def _walk_files(root: Path) -> list[Path]:
             if not (current_path / filename).is_symlink()
         )
     return sorted(files)
+
+
+def list_repository_files(repository: str | Path) -> list[Path]:
+    """Return repository files using the inspector's standard exclusions."""
+    root = Path(repository).expanduser().resolve(strict=True)
+    if not root.is_dir():
+        raise NotADirectoryError(f"Repository path is not a directory: {root}")
+    return _walk_files(root)
 
 
 def _dependencies(root: Path, files: list[Path]) -> set[str]:
@@ -136,6 +142,12 @@ def _dependencies(root: Path, files: list[Path]) -> set[str]:
     return {name for name in dependencies if name}
 
 
+def project_dependencies(repository: str | Path, files: list[Path]) -> set[str]:
+    """Read declared project dependencies from an already enumerated file list."""
+    root = Path(repository).expanduser().resolve(strict=True)
+    return _dependencies(root, files)
+
+
 def _documentation_files(root: Path, files: list[Path]) -> list[str]:
     docs = []
     for path in files:
@@ -151,11 +163,7 @@ def _documentation_files(root: Path, files: list[Path]) -> list[str]:
 
 def _readme_summary(root: Path, files: list[Path]) -> str | None:
     readme = next(
-        (
-            path
-            for path in files
-            if path.parent == root and path.name.lower().startswith("readme")
-        ),
+        (path for path in files if path.parent == root and path.name.lower().startswith("readme")),
         None,
     )
     if readme is None:
@@ -194,20 +202,16 @@ def inspect_repository(repository: str | Path) -> dict[str, Any]:
     if not root.is_dir():
         raise NotADirectoryError(f"Repository path is not a directory: {root}")
 
-    files = _walk_files(root)
+    files = list_repository_files(root)
     relative_paths = {path.relative_to(root).as_posix() for path in files}
     language_counts = Counter(
         _LANGUAGES[path.suffix.lower()] for path in files if path.suffix.lower() in _LANGUAGES
     )
-    dependencies = _dependencies(root, files)
+    dependencies = project_dependencies(root, files)
     frameworks = sorted(dependencies & _FRAMEWORKS)
 
     directories = sorted(
-        {
-            path.relative_to(root).parts[0]
-            for path in files
-            if len(path.relative_to(root).parts) > 1
-        }
+        {path.relative_to(root).parts[0] for path in files if len(path.relative_to(root).parts) > 1}
     )
     important_files = sorted(
         path
@@ -258,9 +262,9 @@ def format_overview(overview: dict[str, Any]) -> str:
         return "\n".join(f"- `{item}`" for item in items) if items else "- None found"
 
     language_counts = overview["language_file_counts"]
-    languages = [
-        f"{name} ({count} files)" for name, count in language_counts.items()
-    ] or ["None detected"]
+    languages = [f"{name} ({count} files)" for name, count in language_counts.items()] or [
+        "None detected"
+    ]
     lines = [
         f"# Repository overview: `{overview['root']}`",
         "",

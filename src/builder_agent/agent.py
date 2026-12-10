@@ -28,6 +28,7 @@ from builder_agent.guardrails import (
 )
 from builder_agent.llm_client import GenerationResponse, LLMClient
 from builder_agent.project_tools import discover_project_tools
+from builder_agent.repository_context import RepositoryContext, build_repository_context
 from builder_agent.sandbox import CommandResult, LocalSandbox
 
 
@@ -49,11 +50,7 @@ class BuilderAgent:
         self.test_command = tuple(test_command) if test_command is not None else None
         self.format_command = tuple(format_command) if format_command is not None else None
         self.approval_context = approval_context
-        if (
-            self.lint_command == ()
-            or self.test_command == ()
-            or self.format_command == ()
-        ):
+        if self.lint_command == () or self.test_command == () or self.format_command == ():
             raise ValueError("Configured development-tool commands must not be empty.")
 
     def run(self, task_envelope: TaskEnvelope | Mapping) -> ResultEnvelope:
@@ -81,6 +78,8 @@ class BuilderAgent:
         iterations = 0
         tokens = 0
         artifacts: list[Artifact] = []
+        context_artifact: Artifact | None = None
+        context_assumptions: list[str] = []
         branch = task.inputs.repo_ref.branch
         commit: str | None = None
         try:
@@ -138,6 +137,30 @@ class BuilderAgent:
                 test_command=test_command,
                 format_command=format_command,
             ) as sandbox:
+                if sandbox.worktree is None:
+                    raise RuntimeError("Sandbox worktree was not initialized.")
+                repository_context = build_repository_context(sandbox.worktree, task)
+                context_assumptions = list(repository_context.assumptions)
+                context_artifact = self._write_context_report(
+                    repository_context,
+                    task.run_id,
+                )
+                context_issues = [
+                    *repository_context.constraint_conflicts,
+                    *repository_context.missing_information,
+                ]
+                if context_issues:
+                    return self._result(
+                        **base_result,
+                        status="needs_clarification",
+                        branch=branch,
+                        summary="Repository context needs clarification before implementation.",
+                        artifacts=[context_artifact],
+                        assumptions=context_assumptions,
+                        errors=context_issues,
+                        metrics=self._metrics(iterations, tokens, started),
+                    )
+
                 previous_output = ""
                 checks: list[CommandResult] = []
                 for iteration in range(1, task.constraints.max_iterations + 1):
@@ -150,7 +173,10 @@ class BuilderAgent:
                         max_iterations=task.constraints.max_iterations,
                     )
                     response: GenerationResponse = self.llm_client.generate(
-                        task, iteration, previous_output
+                        task,
+                        iteration,
+                        previous_output,
+                        repository_context,
                     )
                     if response.tokens < 0:
                         raise RuntimeError("LLM client returned a negative token count.")
@@ -181,6 +207,8 @@ class BuilderAgent:
                             status="failed",
                             branch=branch,
                             summary="A required project development tool is unavailable.",
+                            artifacts=[context_artifact],
+                            assumptions=context_assumptions,
                             errors=[previous_output],
                             metrics=self._metrics(iterations, tokens, started),
                         )
@@ -199,9 +227,7 @@ class BuilderAgent:
                         )
                         commit = sandbox.commit(f"Implement {task.inputs.ticket_id}")
                         configured_lint_tools = [
-                            name
-                            for name in (linter_name, formatter_name)
-                            if name is not None
+                            name for name in (linter_name, formatter_name) if name is not None
                         ]
                         artifacts.append(
                             Artifact(
@@ -215,6 +241,7 @@ class BuilderAgent:
                                 uri=str(check_report_path.relative_to(self.repo_path)),
                             )
                         )
+                        artifacts.append(context_artifact)
                         return self._result(
                             **base_result,
                             status="succeeded",
@@ -226,6 +253,7 @@ class BuilderAgent:
                                 f"and {test_framework or 'unit tests'} passed."
                             ),
                             artifacts=artifacts,
+                            assumptions=context_assumptions,
                             metrics=self._metrics(iterations, tokens, started),
                         )
 
@@ -235,6 +263,8 @@ class BuilderAgent:
                     status="failed",
                     branch=branch,
                     summary="Checks remained failing after the iteration limit.",
+                    artifacts=[context_artifact],
+                    assumptions=context_assumptions,
                     errors=[failure_details] if failure_details else [],
                     metrics=self._metrics(iterations, tokens, started),
                 )
@@ -244,6 +274,8 @@ class BuilderAgent:
                 status="blocked_by_guardrail",
                 branch=branch,
                 summary="Execution was blocked by a deterministic guardrail.",
+                artifacts=([context_artifact] if context_artifact is not None else []),
+                assumptions=context_assumptions,
                 errors=[str(error)],
                 metrics=self._metrics(iterations, tokens, started),
             )
@@ -253,9 +285,27 @@ class BuilderAgent:
                 status="failed",
                 branch=branch,
                 summary="Builder execution failed.",
+                artifacts=([context_artifact] if context_artifact is not None else []),
+                assumptions=context_assumptions,
                 errors=[str(error)],
                 metrics=self._metrics(iterations, tokens, started),
             )
+
+    def _write_context_report(
+        self,
+        context: RepositoryContext,
+        run_id: str,
+    ) -> Artifact:
+        report_path = self.repo_path / "sandbox_runs" / run_id / "context.json"
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(
+            json.dumps(context.report_payload(), indent=2) + "\n",
+            encoding="utf-8",
+        )
+        return Artifact(
+            type="context_report",
+            uri=str(report_path.relative_to(self.repo_path)),
+        )
 
     @staticmethod
     def _safe_id(value: object, pattern: str, fallback: str) -> str:
