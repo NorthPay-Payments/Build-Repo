@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -57,6 +57,104 @@ class MockLLMClient:
         return GenerationResponse(patch="", tokens=0)
 
 
+class _GeminiUsageMetadata(Protocol):
+    total_token_count: int | None
+
+
+class _GeminiResponse(Protocol):
+    text: str | None
+    usage_metadata: _GeminiUsageMetadata | None
+
+
+class _GeminiModels(Protocol):
+    def generate_content(self, *, model: str, contents: str) -> _GeminiResponse: ...
+
+
+class _GeminiClient(Protocol):
+    models: _GeminiModels
+
+    def close(self) -> None: ...
+
+
+class GeminiLLMClient:
+    """Gemini Developer API adapter that returns unified-diff model output."""
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        client: _GeminiClient | None = None,
+    ) -> None:
+        if not api_key.strip():
+            raise ValueError("Gemini mode requires GEMINI_API_KEY.")
+        if not model.strip():
+            raise ValueError("Gemini mode requires GEMINI_MODEL.")
+
+        self.model = model.strip()
+        self._request_error_types: tuple[type[Exception], ...] = ()
+        if client is None:
+            try:
+                from google import genai
+                from google.genai.errors import APIError
+            except ImportError as error:
+                raise RuntimeError(
+                    "Gemini mode requires the optional dependency; "
+                    "install with `python -m pip install -e '.[gemini]'`."
+                ) from error
+            client = genai.Client(api_key=api_key)
+            request_error_types: list[type[Exception]] = [APIError]
+            try:
+                from httpx import HTTPError
+            except ImportError:
+                pass
+            else:
+                request_error_types.append(HTTPError)
+            try:
+                from httpx2 import HTTPError as HTTPX2Error
+            except ImportError:
+                pass
+            else:
+                request_error_types.append(HTTPX2Error)
+            self._request_error_types = tuple(request_error_types)
+        self._client = client
+
+    def generate(
+        self, task: TaskEnvelope, iteration: int, previous_output: str
+    ) -> GenerationResponse:
+        request = {
+            "task": asdict(task),
+            "iteration": iteration,
+            "previous_check_output": previous_output,
+        }
+        contents = (
+            "You are implementing a software task. Return only a git-compatible unified "
+            "diff with diff --git headers and standard ---/+++ file headers. Do not include "
+            "markdown fences or explanatory prose.\n\n"
+            f"Task and latest check output:\n{json.dumps(request, indent=2, sort_keys=True)}"
+        )
+
+        try:
+            response = self._client.models.generate_content(
+                model=self.model,
+                contents=contents,
+            )
+        except self._request_error_types as error:
+            raise RuntimeError(f"Gemini request failed: {error}") from error
+
+        if response.text is None or not response.text.strip():
+            raise RuntimeError("Gemini returned no patch text.")
+        usage = response.usage_metadata
+        if usage is None or usage.total_token_count is None:
+            raise RuntimeError("Gemini response omitted token usage metadata.")
+        return GenerationResponse(
+            patch=response.text.strip(),
+            tokens=usage.total_token_count,
+        )
+
+    def close(self) -> None:
+        self._client.close()
+
+
 @dataclass(frozen=True)
 class LLMConfiguration:
     mode: str = "mock"
@@ -67,10 +165,12 @@ class LLMConfiguration:
     @classmethod
     def from_environment(cls) -> LLMConfiguration:
         return cls(
-            mode=os.getenv("LLM_MODE", "mock"),
-            primary_model=os.getenv("PRIMARY_MODEL", ""),
+            mode=os.getenv("LLM_MODE", "mock").strip().lower(),
+            primary_model=(
+                os.getenv("GEMINI_MODEL") or os.getenv("PRIMARY_MODEL") or "gemini-4-neon"
+            ),
             fallback_model=os.getenv("FALLBACK_MODEL", ""),
-            api_key=os.getenv("LLM_API_KEY", ""),
+            api_key=(os.getenv("GEMINI_API_KEY") or os.getenv("LLM_API_KEY", "")).strip(),
         )
 
 

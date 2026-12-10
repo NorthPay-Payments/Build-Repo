@@ -44,7 +44,8 @@ def parse_approval_context(payload: dict[str, Any]) -> ApprovalContext:
     try:
         timestamp = datetime.fromisoformat(approved_at.replace("Z", "+00:00"))
     except ValueError as error:
-        raise ValueError("human_plan_approval.approved_at must be an ISO-8601 timestamp.") from error
+        message = "human_plan_approval.approved_at must be an ISO-8601 timestamp."
+        raise ValueError(message) from error
     if timestamp.tzinfo is None:
         raise ValueError("human_plan_approval.approved_at must include a timezone.")
 

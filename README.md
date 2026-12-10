@@ -96,7 +96,22 @@ builder-agent \
   --mock
 ```
 
-The CLI exits successfully after producing a structured result. Live model execution is not configured by default; use `--mock` or `LLM_MODE=mock` for local and CI runs.
+The CLI exits successfully after producing a structured result. Mock execution remains the default and is used by CI. To connect the Gemini Developer API, install its optional SDK, set `LLM_MODE=gemini` and a [Google AI Studio API key](https://aistudio.google.com/apikey), then run without `--mock`:
+
+```bash
+python -m pip install -e '.[gemini]'
+export LLM_MODE=gemini
+export GEMINI_API_KEY='your-api-key'
+export GEMINI_MODEL=gemini-4-neon
+
+python -m builder_agent.cli \
+  --envelope fixtures/mock_inputs/np-101-task.json \
+  --repo /path/to/local/git/repository \
+  --orchestrator-config fixtures/mock_inputs/mock_orchestrator_config.json
+```
+
+Keep the API key in an environment variable or secret manager; do not commit it. In Gemini mode, the task envelope and previous check output are sent to Google's Gemini Developer API when generation starts. The CLI does not make a Gemini request just by selecting the mode or constructing the client. Currently, repository source files are not included in the prompt, so Gemini may lack context needed to produce a usable patch.
+
 The Orchestrator configuration is trusted input and must not be derived from the task envelope. It records the approved plan, reviewer, timestamp, and ticket IDs authorized by that plan. The Builder blocks tasks when approval is absent, denied, or does not include the task ticket.
 
 ## Inspect a repository

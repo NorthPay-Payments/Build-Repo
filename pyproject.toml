@@ -18,6 +18,9 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.5",
 ]
+gemini = [
+    "google-genai>=1.0",
+]
 
 [project.scripts]
 builder-agent = "builder_agent.cli:main"
