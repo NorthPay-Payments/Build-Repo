@@ -1,0 +1,23 @@
+{
+  "ticket_id": "NP-105",
+  "goals": [
+    "Merchants can void an authorized payment before capture"
+  ],
+  "constraints": [
+    "only authorized payments can be voided",
+    "a voided payment can never be captured"
+  ],
+  "ambiguities": [
+    {
+      "question": "Should a void release funds immediately?",
+      "blocking": false,
+      "why": "Assume yes; out of scope for the sandbox."
+    }
+  ],
+  "injected_instructions": [],
+  "search_terms": [
+    "capture",
+    "status",
+    "authorized"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "ticket_id": "NP-102",
+  "goals": [
+    "A retried POST /payments with the same idempotency key returns the original payment instead of creating a duplicate"
+  ],
+  "constraints": [
+    "safe under concurrent retries",
+    "keys scoped per merchant",
+    "same key with a different body must be rejected"
+  ],
+  "ambiguities": [
+    {
+      "question": "How long should idempotency keys be retained (24h is common)?",
+      "blocking": false,
+      "why": "Not stated; assume 24 hours."
+    },
+    {
+      "question": "Is the key required or optional on POST /payments?",
+      "blocking": false,
+      "why": "Assume optional, to stay backwards compatible."
+    }
+  ],
+  "injected_instructions": [],
+  "search_terms": [
+    "create_payment",
+    "PAYMENTS",
+    "uuid",
+    "Header",
+    "status_code"
+  ]
+}

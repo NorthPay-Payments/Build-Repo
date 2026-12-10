@@ -1,0 +1,70 @@
+{
+  "ticket_id": "NP-107",
+  "summary": "Switch payment and capture amounts from float dollars to integer minor units (cents) with 422 validation.",
+  "assumptions": [
+    "Amounts are denominated in USD cents (100 cents = $1.00)"
+  ],
+  "epics": [
+    {
+      "id": "E1",
+      "title": "Integer minor-unit money handling",
+      "goal": "Eliminate floating-point rounding in payment amounts.",
+      "stories": [
+        {
+          "id": "S1.1",
+          "title": "Store and validate integer cent amounts on create and capture",
+          "text": "As a merchant, I want payment amounts stored and returned as integer cents so that rounding errors never occur.",
+          "acceptance": [
+            "WHEN POST /payments is called with a positive integer amount in cents, THE SYSTEM SHALL store and return amount as an integer",
+            "WHEN POST /payments/{id}/capture is called with a positive integer amount in cents, THE SYSTEM SHALL store and return captured_amount as an integer",
+            "IF a non-integer or non-positive amount (<= 0 or float) is submitted on create or capture, THEN THE SYSTEM SHALL return 422"
+          ],
+          "points": 3,
+          "points_rationale": "Update Pydantic models and integer arithmetic in create and capture handlers.",
+          "tasks": [
+            {
+              "id": "T1.1.1",
+              "title": "Update PaymentCreate and CaptureRequest to strict integer cents",
+              "description": "",
+              "test": "API tests verifying 422 on 0, negative, and float amounts",
+              "paths": [
+                "app/main.py",
+                "tests/test_payments.py"
+              ],
+              "depends_on": []
+            },
+            {
+              "id": "T1.1.2",
+              "title": "Remove float arithmetic from create and capture responses",
+              "description": "",
+              "test": "Unit and API tests confirming integer cents with no rounding drift",
+              "paths": [
+                "app/main.py"
+              ],
+              "depends_on": [
+                "T1.1.1"
+              ]
+            }
+          ],
+          "depends_on": [],
+          "covers": [
+            "G1",
+            "C1",
+            "C2"
+          ]
+        }
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "description": "Existing callers sending float dollars break until updated to cents",
+      "likelihood": "medium",
+      "impact": "medium",
+      "mitigation": "Document breaking change and reject floats with 422"
+    }
+  ],
+  "external_dependencies": [],
+  "open_questions": []
+}
