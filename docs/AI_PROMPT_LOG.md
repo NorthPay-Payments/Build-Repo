@@ -1,0 +1,91 @@
+# AI Prompt Log
+
+This retrospective records the user requests in this conversation and the
+resulting work. The original request dates were not available. The first
+request's screenshot is no longer available, so that entry is reconstructed
+from the saved conversation summary; the remaining screenshot-based requests
+were reviewed directly.
+
+## Prompt history
+
+### 1. Repository inspection
+
+- **User prompt:** “Create python code with these requirements” (screenshot).
+- **Request summary:** Add a read-only repository inspector that reports
+  repository structure, languages and frameworks, dependencies, tests, lint
+  configuration, and documentation.
+- **Result:** Added the `repo-inspector` command, tests, and README instructions.
+
+### 2. Isolated sandbox
+
+- **User prompt:** “Create a code with these criterias” (screenshot).
+- **User story:** As a Builder Agent, work in an isolated sandbox so code
+  changes cannot unintentionally affect the original repository or production
+  systems.
+- **Acceptance criteria:** Create a working copy; isolate it from production
+  and production payment credentials; read and modify files in the workspace;
+  avoid modifying the default branch; clean up after execution.
+- **Result:** Hardened temporary Git clones, isolated check-command
+  environments, and cleaned up temporary workspaces. Documentation notes that
+  this is not OS- or network-level isolation.
+
+### 3. Task-specific Git branches
+
+- **User prompt:** “Improve code and apply these criterias” (screenshot).
+- **User story:** As a Builder Agent, create and manage task-specific Git
+  branches so each implementation is isolated and reviewable.
+- **Acceptance criteria:** Read the supplied branch reference; create or check
+  out the task branch; verify the current branch; avoid implementing on the
+  default branch; commit changes and report the branch and commit hash.
+- **Result:** Added task-branch reuse/creation, branch verification, upstream
+  removal, and full commit-hash reporting.
+
+### 4. Development-tool detection
+
+- **User prompt:** “Improve code and apply these criterias” (screenshot).
+- **User story:** As a Builder Agent, identify and configure existing
+  development tools so code is validated using the team's standards.
+- **Acceptance criteria:** Identify the linter and unit-test framework; run
+  relevant commands; capture output and exit codes; do not install dependencies
+  without authorization; report unavailable tools.
+- **Result:** Added project-tool discovery and recorded check outputs and exit
+  codes in a check-report artifact.
+
+### 5. Approved task specifications
+
+- **User prompt:** “Improve code and add these criteria's” (screenshot).
+- **User story:** As a Builder Agent, receive and validate an approved task
+  specification to understand what is authorized for implementation.
+- **Acceptance criteria:** Require task ID and description, acceptance
+  criteria, allowed paths and constraints, and branch reference; reject
+  incomplete or unauthorized tasks; do not implement before approval.
+- **Result:** Added task-envelope validation and trusted Orchestrator approval
+  checks, including ticket-scope authorization before model generation.
+
+### 6. Gemini connection
+
+- **User prompt:** Reported that B09 rejected Gemini mode with
+  “Live model clients are not configured” and that no Gemini request was made;
+  asked how to connect Gemini.
+- **Result:** Added an opt-in Gemini Developer API client using the Google
+  Gen AI SDK. Configuration uses `LLM_MODE=gemini`, `GEMINI_API_KEY`, and
+  `GEMINI_MODEL`; mock mode remains the default. No live API request was made
+  during implementation or validation. The Gemini prompt currently receives
+  the task envelope and previous check output, not repository source files.
+
+### 7. Create this log
+
+- **User prompt:** “I need to create an AI log based off prompts made”.
+- **Result:** Created this retrospective prompt log from the available
+  conversation and screenshot content.
+
+## Validation notes
+
+- Gemini client and CLI unit tests: **7 passed**.
+- Remaining test suite with the unrelated known failures excluded:
+  **55 passed, 3 deselected**.
+- Full test suite: **55 passed, 3 failed**. One existing fixture uses
+  `budget.max_seconds: 120.5` although the schema requires an integer; two
+  tests expect the old “Invalid task envelope” message rather than the current
+  schema-validation error.
+- Ruff checks and formatting checks for the Gemini changes passed.
