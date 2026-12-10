@@ -8,22 +8,47 @@ flowchart LR
     %% Left Column: Capability View
     subgraph CAP ["CAPABILITY (What the Build Agent Does)"]
         direction TB
-        C1["<b>1. Contract & Interface</b><br/>Validate Task/Result envelopes,<br/>isolate contract schema changes"]:::cap
-        C2["<b>2. Codebase Context & Prompting</b><br/>Read allowed repo paths, merge<br/>task_spec with Tester defects"]:::cap
-        C3["<b>3. Code Generation & Repair Loop</b><br/>Synthesize patches following repo<br/>conventions; retry up to iteration cap"]:::cap
-        C4["<b>4. Sandboxed Execution & Verification</b><br/>Isolated workspace, feature branching,<br/>automated linting and unit testing"]:::cap
-        C5["<b>5. Guardrails & Policy Controls</b><br/>Prompt-injection safety, allowed_paths,<br/>no_new_dependencies, secret scan, budgets"]:::guardCap
-        C6["<b>6. Run State & Observability</b><br/>Track tokens/time/retries, surface Gate 2<br/>assumptions, emit append-only audit logs"]:::cap
+        C1["1. Contract and Interface<br>Validate Task/Result envelopes,<br>isolate contract schema changes"]
+        C2["2. Codebase Context and Prompting<br>Read allowed repo paths, merge<br>task_spec with Tester defects"]
+        C3["3. Code Generation and Repair Loop<br>Synthesize patches following repo<br>conventions; retry up to iteration cap"]
+        C4["4. Sandboxed Execution and Verification<br>Isolated workspace, feature branching,<br>automated linting and unit testing"]
+        C5["5. Guardrails and Policy Controls<br>Prompt-injection safety, allowed_paths,<br>no_new_dependencies, secret scan, budgets"]
+        C6["6. Run State and Observability<br>Track tokens/time/retries, surface Gate 2<br>assumptions, emit append-only audit logs"]
 
-        C1 ~~~ C2 ~~~ C3 ~~~ C4 ~~~ C5 ~~~ C6
+        C1 ~~~ C2
+        C2 ~~~ C3
+        C3 ~~~ C4
+        C4 ~~~ C5
+        C5 ~~~ C6
     end
 
     %% Right Column: Technology View
     subgraph TECH ["TECHNOLOGY (How Team 2 Builds It)"]
         direction TB
-        T1["<b>contracts.py & cli.py</b><br/>Python 3.11, Pydantic v2,<br/>JSON Schema 2020-12, CLI / FastAPI"]:::tech
-        T2["<b>agent.py (Context Builder)</b><br/>Read-only git file reader,<br/>structured prompt & defect merger"]:::tech
-        T3["<b>llm_client.py</b><br/>LLMClient protocol: Free-tier API /<br/>Ollama, .llm_cache/, MockLLMClient"]:::tech
-        T4["<b>sandbox.py</b><br/>Docker / tempfile isolated clone,<br/>git, ruff, pytest, patch.diff export"]:::tech
-        T5["<b>guardrails.py</b><br/>Deterministic path/branch/manifest rules,<br/>regex + Gitleaks scan, budget cap"]:::guardTech
-        T6["<b>State & Trace Store</b><br/>In-memory budget & attempt tracker,<br/>diff
+        T1["contracts.py and cli.py<br>Python 3.11, Pydantic v2,<br>JSON Schema 2020-12, CLI / FastAPI"]
+        T2["agent.py (Context Builder)<br>Read-only git file reader,<br>structured prompt and defect merger"]
+        T3["llm_client.py<br>LLMClient protocol: Free-tier API /<br>Ollama, .llm_cache/, MockLLMClient"]
+        T4["sandbox.py<br>Docker / tempfile isolated clone,<br>git, ruff, pytest, patch.diff export"]
+        T5["guardrails.py<br>Deterministic path/branch/manifest rules,<br>regex + Gitleaks scan, budget cap"]
+        T6["State and Trace Store<br>In-memory budget and attempt tracker,<br>diff history, JSONL / OTel trace log"]
+
+        T1 ~~~ T2
+        T2 ~~~ T3
+        T3 ~~~ T4
+        T4 ~~~ T5
+        T5 ~~~ T6
+    end
+
+    %% Aligned 1-to-1 Realisation Arrows
+    C1 -->|"realised by"| T1
+    C2 -->|"realised by"| T2
+    C3 -->|"realised by"| T3
+    C4 -->|"realised by"| T4
+    C5 -->|"realised by"| T5
+    C6 -->|"realised by"| T6
+
+    %% Apply Styles
+    class C1,C2,C3,C4,C6 cap
+    class C5 guardCap
+    class T1,T2,T3,T4,T6 tech
+    class T5 guardTech
