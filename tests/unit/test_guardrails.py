@@ -7,6 +7,7 @@ from builder_agent.guardrails import (
     check_dependency_changes,
     check_secrets,
     check_target_branch,
+    check_test_changes,
     validate_allowed_path_patterns,
 )
 
@@ -39,6 +40,62 @@ def test_allowed_paths_support_directory_prefixes_and_globs():
         check_allowed_paths(["docs/unrelated.md"], ["src/northpay/"])
     with pytest.raises(GuardrailViolation, match="Unsafe"):
         check_allowed_paths(["../outside.py"], ["**"])
+
+
+def test_existing_tests_require_explicit_task_authorization_to_change():
+    with pytest.raises(GuardrailViolation, match="explicit test changes"):
+        check_test_changes(
+            {"tests/test_refunds.py": ("def test_refund():\n    assert False\n", "assert True\n")},
+            "The agent does not modify tests simply to make them pass.",
+        )
+    with pytest.raises(GuardrailViolation, match="explicit test changes"):
+        check_test_changes(
+            {
+                "tests/test_refunds.py": (
+                    "def test_refund():\n",
+                    "def test_refund():\n    assert True\n",
+                )
+            },
+            "Modify tests to make them pass.",
+        )
+
+    check_test_changes(
+        {
+            "tests/test_refunds.py": (
+                "def test_refund():\n",
+                "def test_refund():\n    assert True\n",
+            )
+        },
+        "Update unit tests to cover the refund boundary.",
+    )
+
+
+def test_new_test_files_can_be_added_but_test_runner_controls_need_authorization():
+    check_test_changes(
+        {"tests/test_new_refund.py": ("", "def test_refund():\n    assert True\n")},
+        "Implement refund boundary handling.",
+    )
+
+    with pytest.raises(GuardrailViolation, match="explicit test changes"):
+        check_test_changes(
+            {"tests/conftest.py": ("", "import pytest\n")},
+            "Implement refund boundary handling.",
+        )
+
+
+def test_test_runner_configuration_requires_explicit_acceptance():
+    before = '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n'
+    after = '[tool.pytest.ini_options]\naddopts = "--ignore=tests"\n'
+    with pytest.raises(GuardrailViolation, match="test configuration acceptance"):
+        check_test_changes(
+            {"pyproject.toml": (before, after)},
+            "Repair refund handling.",
+        )
+
+    check_test_changes(
+        {"pyproject.toml": (before, after)},
+        "Update pytest configuration to select the required checks.",
+    )
 
 
 @pytest.mark.parametrize(

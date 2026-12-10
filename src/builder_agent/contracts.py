@@ -11,6 +11,7 @@ from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 SCHEMA_DIR = Path(__file__).resolve().parents[2] / "schemas"
+MAX_REPAIR_ATTEMPTS = 3
 
 
 @dataclass(frozen=True)
@@ -182,7 +183,7 @@ class _InputsModel(BaseModel):
 class _ConstraintsModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    max_iterations: int = Field(default=3, ge=0)
+    max_iterations: int = Field(default=MAX_REPAIR_ATTEMPTS, ge=0, le=MAX_REPAIR_ATTEMPTS)
     no_new_dependencies: bool = True
     allowed_paths: list[str] = Field(min_length=1)
 

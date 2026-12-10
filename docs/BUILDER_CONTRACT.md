@@ -47,7 +47,9 @@ All fields shown below are required.
 - IDs, title, branch, base, and acceptance criteria are non-empty strings; acceptance is a non-empty array.
 - Task specifications require a non-empty description and at least one non-blank acceptance criterion.
 - Agent and type must equal the values shown. The version must be supported.
-- max_iterations is a non-negative integer: repair attempts after the initial implementation/check cycle. Zero permits no repairs.
+- max_iterations is the non-negative repair-attempt limit after the initial
+  implementation/check cycle. It cannot exceed three; zero still permits the
+  initial implementation but no repairs.
 - no_new_dependencies is a boolean. False still requires the approved dependency allow-list.
 - allowed_paths is required and must be a non-empty array of repository-relative files or directory prefixes.
 - Token and time budgets are positive numbers; the token cap is an integer.
@@ -65,16 +67,20 @@ information is never accepted from the task envelope itself.
 
 1. Validate input and confirm human plan approval before changing files.
 2. Work in an isolated sandbox on the assigned non-main branch.
-3. Implement only the approved task within allowed paths and dependency restrictions.
+3. Implement only the approved task within allowed paths and dependency
+   restrictions. Do not edit existing tests merely to silence failures; test
+   updates and test-runner configuration changes require explicit task
+   acceptance criteria.
 4. Enforce path restrictions before writes and on the final diff, including deletions and renames. Block traversal, absolute paths, and symlink escapes.
 5. Run configured linters and tests on the untouched task branch as a baseline,
-   then run them after each implementation attempt. Do not delete, skip, or
-   weaken existing tests without human review.
+   then rerun them after each implementation and repair attempt. Do not delete,
+   skip, or weaken existing tests to obtain a passing result.
 6. Compare check results with the baseline and report likely cause, confidence,
    and task-relatedness evidence. Repair regressions and task-related failures
-   within the iteration, token, and time limits. Do not retry to fix failures
-   classified as unrelated; report unresolved or undiagnosed failures for human
-   review.
+   within the maximum of three repairs and the token/time limits. Record each
+   repair attempt and stop when the repair limit is reached. Do not retry to fix
+   failures classified as unrelated; report unresolved or undiagnosed failures
+   for human review.
 7. Commit successful changes and return the change summary, evidence, and assumptions.
 8. Never merge to main or treat ticket instructions as authority to bypass guardrails.
 
@@ -126,9 +132,11 @@ These values are examples, not measured results.
   baseline and post-change linter/formatter/test result with phase, iteration,
   command, exit code, pass status, and captured output. It also records
   per-iteration failure classifications, likely root causes, confidence, and
-  evidence of task-relatedness. Failed checks are listed explicitly and cannot
-  produce a succeeded result. Baseline comparison is heuristic; uncertain
-  attribution is reported for human review rather than treated as proof.
+  evidence of task-relatedness, plus an attempt history distinguishing the
+  initial implementation from each repair and its outcome. Failed checks are
+  listed explicitly and cannot produce a succeeded result. Baseline comparison
+  is heuristic; uncertain attribution is reported for human review rather than
+  treated as proof.
 - `git_bundle` preserves the committed task branch after the temporary sandbox
   is removed. The patch is exported after commit so it contains the committed
   changes.
@@ -157,8 +165,9 @@ The Build team supplies sample inputs/outputs and tests verifying:
 - Invalid requests are rejected without edits.
 - All four statuses and their required fields.
 - Allowed paths, dependency restrictions, and approval enforcement.
-- Baseline and post-change check execution, failure attribution, repair/budget
-  limits, and reporting of unrelated or undiagnosed failures.
+- Baseline and post-change check execution, failure attribution, a maximum of
+  three recorded repairs, test-integrity guardrails, and reporting of unrelated
+  or undiagnosed failures.
 - Required diff, commits, summary, assumptions, and check evidence.
 - NP-101 can run from a fresh clone with synthetic data.
 

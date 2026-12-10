@@ -350,9 +350,6 @@ def build_repository_context(repository: str | Path, task: TaskEnvelope) -> Repo
         constraint_conflicts.append(
             "The task asks to add a dependency, but no_new_dependencies is true."
         )
-    if task.constraints.max_iterations == 0:
-        constraint_conflicts.append("max_iterations is 0, so no implementation generation can run.")
-
     explicitly_named = set(referenced_paths)
     candidates: list[_Candidate] = []
     withheld_candidates: dict[str, int] = {}

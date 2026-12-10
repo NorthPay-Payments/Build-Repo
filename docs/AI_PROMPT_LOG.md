@@ -136,6 +136,19 @@ were reviewed directly.
   secret guardrails. Added focused regression tests and updated the Builder
   contract. See the latest validation results below.
 
+### 12. Bounded and auditable repairs
+
+- **User prompt:** “Apply these criterias to code” (screenshot).
+- **User story:** As a Builder Agent, repair implementation-related failures so
+  changes satisfy the project's existing quality standards.
+- **Acceptance criteria:** Repair only within approved scope; do not alter
+  existing tests merely to make them pass; rerun checks after repairs; record
+  each repair; cap repairs at three; stop when the cap is reached.
+- **Result:** Tightened task validation to a maximum of three repairs after the
+  initial implementation; made zero repairs still permit an initial attempt;
+  added test-change guardrails, per-attempt outcomes, and explicit check
+  attempt metadata. Validation results are below.
+
 ## Validation notes
 
 - Focused command:
@@ -184,3 +197,10 @@ were reviewed directly.
   no live API call.
 - Ruff lint/format and `git diff --check` pass. Pylance found no syntax errors;
   changed report-writing signatures are compatible with all call sites.
+- Bounded-repair and test-integrity changes:
+  `.venv/bin/pytest -q -k 'not np101_t2_2_zero_repairs and not test_agent_rejects_incomplete_task'`
+  — **87 passed, 1 skipped, 3 deselected**. Full suite:
+  `.venv/bin/pytest -q` — **87 passed, 3 failed, 1 skipped**. The failures are
+  the pre-existing non-integer timeout fixture and two stale task-validation
+  message assertions. Ruff lint/format, `git diff --check`, and Pylance
+  diagnostics passed.

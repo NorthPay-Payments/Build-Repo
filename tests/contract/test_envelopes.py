@@ -49,6 +49,14 @@ def test_task_requires_nonempty_allowed_paths():
         validate_task_envelope(payload)
 
 
+def test_task_rejects_more_than_three_repair_attempts():
+    payload = json.loads((TASK_FIXTURES / "np-101-task.json").read_text())
+    payload["constraints"]["max_iterations"] = 4
+
+    with pytest.raises(ValueError, match="Invalid"):
+        validate_task_envelope(payload)
+
+
 def test_invalid_task_fixture_fails_validation():
     invalid_cases = json.loads((TASK_FIXTURES / "invalid_inputs.json").read_text())
     payload = invalid_cases["invalid_constraints_and_empty_acceptance"]
