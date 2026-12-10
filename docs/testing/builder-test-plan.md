@@ -24,6 +24,7 @@ The tests target the uploaded developer implementation using ApprovalContext and
 | B09b | Eventually run an approved synthetic task through real Gemini, checks and Git handoff. | Valid model-generated change and usable artifacts; no autonomous merge. | Blocked placeholder, not completed live automation |
 | B10 | Mock a patch that weakens an existing test without explicit test-change acceptance. | Block before post-change checks; record the blocked attempt and do not commit. | Implemented |
 | B11 | Set zero repairs, then set the maximum repair limit. | Zero still allows the initial implementation; the limit permits at most three recorded repairs afterward. | Implemented |
+| B12 | Keep configured checks failing through the repair limit; inspect the result and reports. | Return failed with no commit; name failed checks, summarize attempts, identify unresolved diagnostics, and preserve evidence for investigation. | Implemented |
 
 ## Clarifications and review
 

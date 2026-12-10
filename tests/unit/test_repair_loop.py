@@ -204,11 +204,18 @@ def test_agent_stops_after_three_repair_attempts(tmp_path):
     assert result.status == "failed"
     assert result.metrics.iterations == 3
     assert client.calls == 4
+    assert result.outputs.commit is None
     assert "repair limit" in result.outputs.summary
+    assert "Repairs attempted: 3" in result.outputs.summary
+    assert "Unresolved checks:" in result.outputs.summary
+    assert "Failed check:" in result.errors[0]
+    assert "tests/test_refunds.py::test_refund_boundaries" in result.errors[0]
+    assert "AssertionError" in result.errors[0]
     report_artifact = next(
         artifact for artifact in result.artifacts if artifact.type == "implementation_report"
     )
     report = json.loads((repo / report_artifact.uri).read_text())
+    assert report["status"] == "failed"
     assert [attempt["repair_attempt"] for attempt in report["attempts"]] == [0, 1, 2, 3]
     assert [attempt["type"] for attempt in report["attempts"]] == [
         "initial_implementation",
@@ -217,6 +224,12 @@ def test_agent_stops_after_three_repair_attempts(tmp_path):
         "repair",
     ]
     assert report["attempts"][-1]["outcome"] == "repair_limit_reached"
+    assert len(report["attempt_summary"]) == 4
+    assert len(report["unresolved_checks"]) == 1
+    assert report["unresolved_checks"][0]["phase"] == "implementation"
+    assert len(report["unresolved_problems"]) == 1
+    assert report["unresolved_problems"][0]["classification"] == ("pre_existing_task_related")
+    assert "test_refund_boundaries" in report["unresolved_problems"][0]["root_cause"]
 
 
 def test_agent_rejects_prevalidated_task_with_more_than_three_repairs(tmp_path):

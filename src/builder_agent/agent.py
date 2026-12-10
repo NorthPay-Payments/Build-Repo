@@ -316,8 +316,19 @@ class BuilderAgent:
                             "command": list(check.command),
                             "exit_code": check.exit_code,
                             "passed": check.passed,
+                            "tool_unavailable": check.tool_unavailable,
                         }
                         for check in checks
+                    ]
+                    attempt_record["failed_checks"] = [
+                        {
+                            "command": list(check.command),
+                            "exit_code": check.exit_code,
+                            "tool_unavailable": check.tool_unavailable,
+                            "diagnostics": self._diagnostic_lines(check.output),
+                        }
+                        for check in checks
+                        if not check.passed
                     ]
                     attempt_record["outcome"] = (
                         "checks_passed"
@@ -471,10 +482,13 @@ class BuilderAgent:
                     status="failed",
                     branch=branch,
                     summary=(
-                        "Checks failed with existing or undiagnosed failures; "
-                        "no unrelated fixes were attempted."
-                        if stopped_for_existing_failures
-                        else "Checks remained failing after the repair limit."
+                        self._format_failure_summary(
+                            checks=checks,
+                            attempts=attempt_history,
+                            repair_attempts=repair_attempts,
+                            repair_limit=task.constraints.max_iterations,
+                            stopped_for_existing_failures=stopped_for_existing_failures,
+                        )
                     ),
                     artifacts=failure_artifacts,
                     assumptions=context_assumptions,
@@ -609,6 +623,13 @@ class BuilderAgent:
             "failed_checks": [check for check in checks if check["passed"] is False],
             "failure_analysis": failure_analysis,
             "attempts": attempts,
+            "attempt_summary": self._attempt_summary(attempts),
+            "unresolved_checks": self._latest_failed_check_entries(checks),
+            "unresolved_problems": self._unresolved_problem_entries(
+                checks,
+                failure_analysis,
+                attempts,
+            ),
         }
         report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         return Artifact(
@@ -623,8 +644,128 @@ class BuilderAgent:
     @staticmethod
     def _format_check_output(checks: list[CommandResult]) -> str:
         return "\n".join(
-            f"$ {' '.join(check.command)} (exit {check.exit_code})\n{check.output}".rstrip()
+            (
+                f"Failed check: $ {' '.join(check.command)} (exit {check.exit_code})\n"
+                f"{check.output or '<no output>'}"
+            )
             for check in checks
+            if not check.passed
+        )
+
+    @staticmethod
+    def _latest_failed_check_entries(checks: list[dict[str, object]]) -> list[dict[str, object]]:
+        implementation_checks = [
+            check for check in checks if check.get("phase") == "implementation"
+        ]
+        latest_checks = implementation_checks or [
+            check for check in checks if check.get("phase") == "baseline"
+        ]
+        if not latest_checks:
+            return []
+        latest_iteration = max(int(check["iteration"]) for check in latest_checks)
+        return [
+            check
+            for check in latest_checks
+            if check["iteration"] == latest_iteration and check["passed"] is False
+        ]
+
+    @staticmethod
+    def _attempt_summary(attempts: list[dict[str, object]]) -> list[str]:
+        summaries = []
+        for attempt in attempts:
+            label = (
+                "Initial implementation"
+                if attempt["type"] == "initial_implementation"
+                else f"Repair {attempt['repair_attempt']}"
+            )
+            changed_paths = attempt.get("changed_paths", [])
+            changed = ", ".join(str(path) for path in changed_paths) or "no files changed"
+            failed_checks = attempt.get("failed_checks", [])
+            failed = (
+                ", ".join(
+                    " ".join(str(part) for part in check["command"]) for check in failed_checks
+                )
+                or "none"
+            )
+            summary = (
+                f"{label}: {attempt['outcome']}; changed paths: {changed}; failed checks: {failed}"
+            )
+            reason = attempt.get("reason")
+            if reason:
+                summary += f"; reason: {reason}"
+            summaries.append(summary)
+        return summaries
+
+    @staticmethod
+    def _unresolved_problem_entries(
+        checks: list[dict[str, object]],
+        failure_analysis: list[dict[str, object]],
+        attempts: list[dict[str, object]],
+    ) -> list[dict[str, object]]:
+        unresolved_checks = BuilderAgent._latest_failed_check_entries(checks)
+        if not unresolved_checks:
+            return []
+        latest_attempt = attempts[-1]["attempt"] if attempts else None
+        latest_analysis = [
+            item
+            for item in failure_analysis
+            if item.get("iteration") == latest_attempt
+            and item.get("classification") != "resolved_baseline_failure"
+        ]
+        analysis_by_command = {tuple(item["command"]): item for item in latest_analysis}
+        problems = []
+        for check in unresolved_checks:
+            analysis = analysis_by_command.get(tuple(check["command"]))
+            problems.append(
+                {
+                    "command": check["command"],
+                    "classification": (analysis["classification"] if analysis else "undetermined"),
+                    "confidence": analysis["confidence"] if analysis else "low",
+                    "root_cause": (
+                        analysis["root_cause"]
+                        if analysis
+                        else "The check failed without an implementation-phase diagnosis."
+                    ),
+                    "diagnostics": (
+                        analysis["diagnostics"]
+                        if analysis
+                        else BuilderAgent._diagnostic_lines(str(check["output"]))
+                    ),
+                }
+            )
+        return problems
+
+    @staticmethod
+    def _format_failure_summary(
+        checks: list[CommandResult],
+        attempts: list[dict[str, object]],
+        repair_attempts: int,
+        repair_limit: int,
+        stopped_for_existing_failures: bool,
+    ) -> str:
+        failed_checks = [check for check in checks if not check.passed]
+        check_names = ", ".join(" ".join(check.command) for check in failed_checks) or "none"
+        diagnostics = sorted(
+            {
+                diagnostic
+                for check in failed_checks
+                for diagnostic in BuilderAgent._diagnostic_lines(check.output)
+            }
+        )
+        problem_summary = "; ".join(diagnostics) or "no diagnostic output was captured"
+        attempt_summary = "; ".join(BuilderAgent._attempt_summary(attempts))
+        if stopped_for_existing_failures:
+            reason = (
+                "Checks failed with existing or undiagnosed failures; "
+                "no unrelated fixes were attempted."
+            )
+        else:
+            reason = f"Checks remained failing after the repair limit of {repair_limit}."
+        return (
+            f"{reason} Repairs attempted: {repair_attempts}. "
+            f"Unresolved checks: {check_names}. "
+            f"Unresolved problems: {problem_summary}. "
+            f"Attempt summary: {attempt_summary or 'no implementation attempts recorded'}."
         )
 
     @staticmethod

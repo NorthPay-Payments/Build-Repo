@@ -149,6 +149,20 @@ were reviewed directly.
   added test-change guardrails, per-attempt outcomes, and explicit check
   attempt metadata. Validation results are below.
 
+### 13. Reporting unresolved implementation failures
+
+- **User prompt:** “Please apply criterias to code and create new ADR”
+  (screenshot).
+- **User story:** As a Builder Agent, report unresolved implementation failures
+  so humans and other agents know when work cannot safely proceed.
+- **Acceptance criteria:** Stop at the repair limit; identify failed checks and
+  tests; summarize repairs; identify unresolved problems; never report success
+  while checks fail; provide investigation-ready evidence.
+- **Result:** Added explicit failed-check output, a failure summary, unresolved
+  check/problem details, and attempt summaries to the result and implementation
+  report. Recorded the reporting decision in
+  [`0003-unresolved-implementation-failure-reporting.md`](adr/0003-unresolved-implementation-failure-reporting.md).
+
 ## Validation notes
 
 - Focused command:
@@ -204,3 +218,12 @@ were reviewed directly.
   the pre-existing non-integer timeout fixture and two stale task-validation
   message assertions. Ruff lint/format, `git diff --check`, and Pylance
   diagnostics passed.
+- Unresolved-failure reporting:
+  `.venv/bin/pytest -q tests/unit/test_repair_loop.py::test_agent_stops_after_three_repair_attempts tests/unit/test_repair_loop.py::test_agent_reports_failed_unit_tests_without_claiming_success tests/unit/test_repair_loop.py::test_agent_does_not_retry_for_unrelated_existing_failure`
+  — **3 passed**. Ruff lint and formatting and `git diff --check` passed;
+  Pylance reported no diagnostics for `agent.py` and no syntax errors in the
+  updated repair-loop test.
+- Full suite after unresolved-failure reporting: `.venv/bin/pytest -q` —
+  **87 passed, 3 failed, 1 skipped**. The same unrelated failures remain: the
+  non-integer timeout fixture and two stale task-validation message
+  assertions. The skipped Gemini acceptance test makes no live API request.

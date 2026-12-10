@@ -120,7 +120,9 @@ All fields shown below are required. Return the same version, run_id, and task_i
 These values are examples, not measured results.
 
 - branch and commit may be null on unsuccessful runs when no branch or commit exists. Successful results require both, including the full commit ID.
-- summary explains the changes and completion or stopping reason.
+- summary explains the changes and completion or stopping reason. On unresolved
+  failures it names failed checks, summarizes attempted repairs, and identifies
+  the remaining diagnostics.
 - assumptions is an array of strings, empty when none. Blocking uncertainty requires clarification.
 - artifacts contains type/uri references accessible to the Orchestrator without exposed credentials. Success requires a patch, Git bundle, check report, and implementation report.
 - `context_report` records selected repository paths, symbols, imports,
@@ -134,15 +136,21 @@ These values are examples, not measured results.
   per-iteration failure classifications, likely root causes, confidence, and
   evidence of task-relatedness, plus an attempt history distinguishing the
   initial implementation from each repair and its outcome. Failed checks are
-  listed explicitly and cannot produce a succeeded result. Baseline comparison
-  is heuristic; uncertain attribution is reported for human review rather than
-  treated as proof.
+  listed explicitly; `unresolved_checks` identifies failures from the latest
+  check run, and `unresolved_problems` carries any diagnosis and evidence.
+  `attempt_summary` gives a human-readable repair history. Failed checks cannot
+  produce a succeeded result. Baseline comparison is heuristic; uncertain
+  attribution is reported for human review rather than treated as proof.
 - `git_bundle` preserves the committed task branch after the temporary sandbox
   is removed. The patch is exported after commit so it contains the committed
   changes.
 - Commit subjects include the task ID and ticket ID. The `outputs.branch` and
   `outputs.commit` fields provide the task branch and full commit hash directly.
 - The check report records check commands, outcomes, and available logs. Not-run checks must not be reported as passing.
+- An unresolved required check returns `failed`, has no commit, and includes the
+  failed command and captured output in `errors`; the implementation report
+  preserves attempt history and unresolved-check details for human or
+  downstream-agent investigation.
 - metrics records actual repair attempts, total model tokens, and elapsed seconds. Counts are non-negative integers; seconds is non-negative. Agree measurement support before implementation; never invent values.
 - errors is an array of objects with code and message strings. It is empty for success and non-empty otherwise.
 
