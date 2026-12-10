@@ -4,66 +4,26 @@ flowchart LR
     classDef guardCap fill:#FFF3E0,stroke:#EF6C00,stroke-width:2px,color:#E65100
     classDef tech fill:#E8F5E9,stroke:#2E7D32,stroke-width:2px,color:#1B5E20
     classDef guardTech fill:#FFF8E1,stroke:#F57F17,stroke-width:2px,color:#E65100
-    classDef legendNode fill:#FAFAFA,stroke:#9E9E9E,stroke-width:1px,color:#424242
 
-    %% Left View: Capability View
-    subgraph CAP ["Capability View (What the Builder Agent Does)"]
+    %% Left Column: Capability View
+    subgraph CAP ["CAPABILITY (What the Build Agent Does)"]
         direction TB
-        C1["C1: Contract & Interface<br/>Adaptation"]:::cap
-        C2["C2: Input, Scope & Security<br/>Guardrails"]:::guardCap
-        C3["C3: Codebase Navigation &<br/>Prompt Assembly"]:::cap
-        C4["C4: Code Generation &<br/>Repair Reasoning"]:::cap
-        C5["C5: Isolated Sandbox Execution<br/>& Verification"]:::cap
-        C6["C6: Run State, Diff History &<br/>Observability"]:::cap
+        C1["<b>1. Contract & Interface</b><br/>Validate Task/Result envelopes,<br/>isolate contract schema changes"]:::cap
+        C2["<b>2. Codebase Context & Prompting</b><br/>Read allowed repo paths, merge<br/>task_spec with Tester defects"]:::cap
+        C3["<b>3. Code Generation & Repair Loop</b><br/>Synthesize patches following repo<br/>conventions; retry up to iteration cap"]:::cap
+        C4["<b>4. Sandboxed Execution & Verification</b><br/>Isolated workspace, feature branching,<br/>automated linting and unit testing"]:::cap
+        C5["<b>5. Guardrails & Policy Controls</b><br/>Prompt-injection safety, allowed_paths,<br/>no_new_dependencies, secret scan, budgets"]:::guardCap
+        C6["<b>6. Run State & Observability</b><br/>Track tokens/time/retries, surface Gate 2<br/>assumptions, emit append-only audit logs"]:::cap
 
-        C1 -->|"validated envelope"| C2
-        C2 -->|"approved scope & budget"| C3
-        C3 -->|"task & code context"| C4
-        C4 -->|"candidate patch"| C5
-        C5 -->|"repair loop (capped)"| C3
-        C5 -->|"verified diff"| C2
-        C2 -->|"guardrail-cleared result"| C1
-        C5 -->|"metrics & artifacts"| C6
-        C2 -->|"audit events"| C6
+        C1 ~~~ C2 ~~~ C3 ~~~ C4 ~~~ C5 ~~~ C6
     end
 
-    %% Right View: Technology View
-    subgraph TECH ["Technology View (How Team 2 Builds It)"]
+    %% Right Column: Technology View
+    subgraph TECH ["TECHNOLOGY (How Team 2 Builds It)"]
         direction TB
-        T1["T1: contracts.py & cli.py<br/>(Python 3.11, Pydantic v2,<br/>JSON Schema 2020-12, CLI/FastAPI)"]:::tech
-        T2["T2: guardrails.py<br/>(Deterministic Path/Branch/Dep Rules,<br/>Regex + Gitleaks Scan, Budget Cap)"]:::guardTech
-        T3["T3: agent.py Context Builder<br/>(Read-only Git Reader,<br/>Prompt & Defect Merger)"]:::tech
-        T4["T4: llm_client.py<br/>(LLMClient Protocol: Free-tier API /<br/>Ollama, .llm_cache/, MockLLMClient)"]:::tech
-        T5["T5: sandbox.py<br/>(Docker / tempfile Workspace,<br/>git, ruff, pytest)"]:::tech
-        T6["T6: State & Trace Store<br/>(In-memory Budget Tracker,<br/>patch.diff, JSONL / OTel Log)"]:::tech
-
-        T1 -->|"typed dataclasses"| T2
-        T2 -->|"enforced constraints"| T3
-        T3 -->|"prompt payload"| T4
-        T4 -->|"file edits"| T5
-        T5 -->|"lint/test stderr"| T3
-        T5 -->|"git diff --name-only"| T2
-        T2 -->|"ResultEnvelope JSON"| T1
-        T5 -->|"run metrics"| T6
-        T2 -->|"violation logs"| T6
-    end
-
-    %% Cross-View Alignment (Realisation Links)
-    C1 -.->|"realised by"| T1
-    C2 -.->|"realised by"| T2
-    C3 -.->|"realised by"| T3
-    C4 -.->|"realised by"| T4
-    C5 -.->|"realised by"| T5
-    C6 -.->|"realised by"| T6
-
-    %% Legend
-    subgraph LEGEND ["Legend"]
-        direction TB
-        L1["Blue Box: Core Capability"]:::cap
-        L2["Orange Box: Guardrail / Policy"]:::guardCap
-        L3["Green Box: Technology Component"]:::tech
-        L4["Solid Arrow: Runtime Data/Control Flow"]:::legendNode
-        L5["Dashed Arrow: Capability-to-Tech Realisation"]:::legendNode
-        L4 -->|"runtime flow"| L5
-        L4 -.->|"realised by"| L5
-    end
+        T1["<b>contracts.py & cli.py</b><br/>Python 3.11, Pydantic v2,<br/>JSON Schema 2020-12, CLI / FastAPI"]:::tech
+        T2["<b>agent.py (Context Builder)</b><br/>Read-only git file reader,<br/>structured prompt & defect merger"]:::tech
+        T3["<b>llm_client.py</b><br/>LLMClient protocol: Free-tier API /<br/>Ollama, .llm_cache/, MockLLMClient"]:::tech
+        T4["<b>sandbox.py</b><br/>Docker / tempfile isolated clone,<br/>git, ruff, pytest, patch.diff export"]:::tech
+        T5["<b>guardrails.py</b><br/>Deterministic path/branch/manifest rules,<br/>regex + Gitleaks scan, budget cap"]:::guardTech
+        T6["<b>State & Trace Store</b><br/>In-memory budget & attempt tracker,<br/>diff
