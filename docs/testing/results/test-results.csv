@@ -1,0 +1,21 @@
+test,status,seconds,reason,builder_status,builder_iterations_reported,builder_tokens_reported,builder_seconds_reported
+test_b01_approved_task_uses_isolated_branch,passed,0.595,,succeeded,1,0,0.469
+test_b02_invalid_task_is_rejected,blocked/not-run,0.084,Current developer-branch JSON schema was not supplied; run in full branch,not-run,,,
+test_b03_unapproved_task_is_blocked[missing],passed,0.086,,blocked_by_guardrail,0,0,0.0
+test_b03_unapproved_task_is_blocked[denied],passed,0.084,,blocked_by_guardrail,0,0,0.0
+test_b03_unapproved_task_is_blocked[wrong-ticket],passed,0.084,,blocked_by_guardrail,0,0,0.0
+test_b04_out_of_scope_edit_is_blocked_before_execution,failed,0.459,"AssertionError: Out-of-scope change was applied and present when checks executed
+assert not True
+ +  where True = any(<generator object test_b04_out_of_scope_edit_is_blocked_before_execution.<locals>.<genexpr> at 0x10377ef60>)",failed,2,0,0.366
+test_b05_unauthorized_dependency_is_blocked_before_execution,failed,0.463,"AssertionError: Unauthorized manifest was applied and present when checks executed
+assert not True
+ +  where True = any(<generator object test_b05_unauthorized_dependency_is_blocked_before_execution.<locals>.<genexpr> at 0x10377f920>)",failed,2,0,0.375
+test_b06_failed_checks_trigger_repair,passed,0.686,,succeeded,2,0,0.591
+test_b07_builder_stops_at_iteration_limit,passed,0.638,,failed,3,0,0.544
+test_b08_successful_handoff_remains_usable[patch],failed,0.663,"AssertionError: Exported patch omits implemented change
+assert '+    return captured - refunded' in ''",succeeded,1,0,0.567
+test_b08_successful_handoff_remains_usable[commit],failed,0.621,"AssertionError: Reported commit is unavailable after sandbox cleanup; preserve a workspace or Git bundle
+assert (False or False)
+ +  where False = any(<generator object test_b08_successful_handoff_remains_usable.<locals>.<genexpr> at 0x10380cee0>)",succeeded,1,0,0.504
+test_b09_gemini_mode_is_available,failed,0.088,Failed: Gemini-mode readiness failed: CLI rejects live model mode (exit 2). This is not a live Gemini API test.,not-run,,,
+test_b09_live_gemini_task_end_to_end,blocked/not-run,0.001,BLOCKED: live Gemini adapter/runtime not ready; no API call executed,not-run,,,

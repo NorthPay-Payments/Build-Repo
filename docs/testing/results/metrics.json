@@ -1,0 +1,12 @@
+{
+  "total_test_instances": 13,
+  "executed": 11,
+  "passed": 6,
+  "failed": 5,
+  "error": 0,
+  "blocked/not-run": 2,
+  "pass_rate_among_executed_percent": 54.55,
+  "execution_rate_percent": 84.62,
+  "summed_test_seconds": 4.552,
+  "scope": "Mock-based acceptance and local Gemini-mode readiness, not live model quality"
+}

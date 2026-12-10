@@ -9,6 +9,7 @@
     "task_spec": {
       "id": "T2.1",
       "title": "Add partial refund validation",
+      "description": "Ensure partial refunds do not exceed the remaining captured balance.",
       "acceptance": [
         "WHEN a refund request amount is less than or equal to the captured amount minus earlier refunds, THE SYSTEM SHALL create the refund record and return HTTP 201.",
         "WHEN a refund exceeds the captured amount minus earlier refunds, THE SYSTEM SHALL reject the request and return HTTP 422.",
