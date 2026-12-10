@@ -90,8 +90,9 @@ All fields shown below are required. Return the same version, run_id, and task_i
     "assumptions": []
   },
   "artifacts": [
-    {"type": "diff", "uri": "artifacts/run-0007/t-003/patch.diff"},
-    {"type": "check_report", "uri": "artifacts/run-0007/t-003/checks.json"}
+    {"type": "patch", "uri": "sandbox_runs/run-0007/patch.diff"},
+    {"type": "check_report", "uri": "sandbox_runs/run-0007/checks.json"},
+    {"type": "context_report", "uri": "sandbox_runs/run-0007/context.json"}
   ],
   "metrics": {
     "iterations": 1,
@@ -108,6 +109,9 @@ These values are examples, not measured results.
 - summary explains the changes and completion or stopping reason.
 - assumptions is an array of strings, empty when none. Blocking uncertainty requires clarification.
 - artifacts contains type/uri references accessible to the Orchestrator without exposed credentials. Success requires a diff and check report.
+- `context_report` records selected repository paths, symbols, imports,
+  dependencies, conventions, assumptions, and detected conflicts; it omits
+  source contents.
 - The check report records check commands, outcomes, and available logs. Not-run checks must not be reported as passing.
 - metrics records actual repair attempts, total model tokens, and elapsed seconds. Counts are non-negative integers; seconds is non-negative. Agree measurement support before implementation; never invent values.
 - errors is an array of objects with code and message strings. It is empty for success and non-empty otherwise.

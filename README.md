@@ -15,10 +15,12 @@ Given a task envelope and a local repository, the Builder Agent:
 
 1. Validates the task and confirms the plan has human approval.
 2. Creates an isolated temporary clone and checks out the requested non-main branch.
-3. Generates an implementation patch from the mock or configured LLM client.
+3. Inspects relevant repository files, symbols, dependencies, and conventions,
+   then generates an implementation patch from the mock or configured LLM client.
 4. Applies the patch and runs the configured lint and test commands.
 5. Enforces branch, allowed-path, dependency, secret, and budget guardrails.
-6. Commits the successful change in the sandbox and exports the patch as an artifact.
+6. Commits the successful change in the sandbox and exports patch, check, and
+   context-report artifacts.
 7. Returns a structured Contract v1.0 result envelope.
 
 The implementation never merges into `main` and never pushes to a remote.
@@ -96,7 +98,9 @@ builder-agent \
   --mock
 ```
 
-The CLI exits successfully after producing a structured result. Mock execution remains the default and is used by CI. To connect the Gemini Developer API, install its optional SDK, set `LLM_MODE=gemini` and a [Google AI Studio API key](https://aistudio.google.com/apikey), then run without `--mock`:
+The CLI exits successfully after producing a structured result. Mock execution remains the default and is used by CI. Before generation, the Builder Agent inspects the task branch, ranks related files by task terms and existing symbols, and collects relevant functions, imports, dependencies, and project conventions. If a task names an existing file that is missing, a path conflicts with `allowed_paths`, an explicit request to add a dependency conflicts with `no_new_dependencies`, or no relevant context can be found, it returns `needs_clarification` without generating a patch.
+
+To connect the Gemini Developer API, install its optional SDK, set `LLM_MODE=gemini` and a [Google AI Studio API key](https://aistudio.google.com/apikey), then run without `--mock`:
 
 ```bash
 python -m pip install -e '.[gemini]'
@@ -110,7 +114,7 @@ python -m builder_agent.cli \
   --orchestrator-config fixtures/mock_inputs/mock_orchestrator_config.json
 ```
 
-Keep the API key in an environment variable or secret manager; do not commit it. In Gemini mode, the task envelope and previous check output are sent to Google's Gemini Developer API when generation starts. The CLI does not make a Gemini request just by selecting the mode or constructing the client. Currently, repository source files are not included in the prompt, so Gemini may lack context needed to produce a usable patch.
+Keep the API key in an environment variable or secret manager; do not commit it. In Gemini mode, the task envelope, previous check output, bounded relevant source snippets, and selected project-convention files are sent to Google's Gemini Developer API when generation starts. The Builder Agent withholds selected files containing recognizable secrets and checks the final prompt before sending it. The CLI does not make a Gemini request just by selecting the mode or constructing the client. A `context_report` artifact under `sandbox_runs/<run_id>/context.json` records selected paths, symbols, imports, dependencies, conventions, assumptions, and conflicts; it does not contain file contents.
 
 The Orchestrator configuration is trusted input and must not be derived from the task envelope. It records the approved plan, reviewer, timestamp, and ticket IDs authorized by that plan. The Builder blocks tasks when approval is absent, denied, or does not include the task ticket.
 
