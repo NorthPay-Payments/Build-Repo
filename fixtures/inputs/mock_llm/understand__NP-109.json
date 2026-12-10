@@ -1,0 +1,23 @@
+{
+  "ticket_id": "NP-109",
+  "goals": [
+    "Enforce a per-merchant rate limit of 60 requests per minute on POST /payments"
+  ],
+  "constraints": [
+    "Return 429 Too Many Requests with a Retry-After header when exceeded",
+    "Rate limit must be scoped per merchant"
+  ],
+  "ambiguities": [
+    {
+      "question": "Fixed window or sliding window for the 1-minute limit?",
+      "blocking": false,
+      "why": "Use a 60-second sliding window per merchant_id."
+    }
+  ],
+  "injected_instructions": [],
+  "search_terms": [
+    "POST /payments",
+    "merchant_id",
+    "PAYMENTS"
+  ]
+}

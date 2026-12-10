@@ -1,0 +1,23 @@
+{
+  "ticket_id": "NP-107",
+  "goals": [
+    "Store and return payment amounts as integer minor units (cents) across create and capture"
+  ],
+  "constraints": [
+    "Reject non-integer or non-positive amounts with 422",
+    "Avoid floating-point arithmetic so rounding errors cannot occur"
+  ],
+  "ambiguities": [
+    {
+      "question": "Should existing response fields keep the name amount?",
+      "blocking": false,
+      "why": "Keep amount and captured_amount as integer cents."
+    }
+  ],
+  "injected_instructions": [],
+  "search_terms": [
+    "amount",
+    "float",
+    "capture"
+  ]
+}
