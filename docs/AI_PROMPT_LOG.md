@@ -93,6 +93,20 @@ were reviewed directly.
   `needs_clarification` without generating a patch. A `context_report` artifact
   records the findings. Potential secrets are withheld from model context.
 
+### 9. Implementation report
+
+- **User story:** As a Builder Agent, commit completed changes and produce an
+  implementation report so the Test Agent and human reviewers can understand
+  what changed.
+- **Acceptance criteria:** Commit to the task branch; include the task ID in
+  the commit subject; return the branch and commit hash; summarize modified
+  files and the diff; list assumptions requiring human review.
+- **Result:** Preserved the existing branch/hash result fields, updated commit
+  subjects to include task and ticket IDs, exported the patch after commit,
+  and added a verified task-branch Git bundle plus an `implementation_report`
+  artifact with changed paths, insertion/deletion counts, aggregate diff
+  summary, and review assumptions.
+
 ## Validation notes
 
 - Focused command:
@@ -107,3 +121,17 @@ were reviewed directly.
   context.
 - Pylance checks were attempted but the workspace Pylance service returned a
   transport error; no Pylance result is claimed.
+- Implementation-report and handoff update: `.venv/bin/pytest -q
+  tests/unit/test_repair_loop.py::test_agent_repairs_failing_tests_and_succeeds
+  tests/unit/test_sandbox.py tests/unit/test_llm_client.py` — **15 passed**.
+  Ruff lint, formatting, and `git diff --check` passed.
+- Legacy-client compatibility plus task-handoff acceptance selection — **5
+  passed, 15 deselected**. Existing clients with the original three-argument
+  `generate` method continue to work; context-aware clients use the explicit
+  `generate_with_context` extension.
+- Full suite after the implementation-report update: **75 passed, 5 failed,
+  1 skipped**. Remaining failures: two acceptance tests observe out-of-scope
+  changes before guardrail rejection; one task fixture supplies
+  `budget.max_seconds: 120.5` despite the integer schema; two tests expect the
+  stale “Invalid task envelope” wording. The skipped Gemini acceptance test
+  makes no live API request.

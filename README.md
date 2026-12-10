@@ -19,8 +19,8 @@ Given a task envelope and a local repository, the Builder Agent:
    then generates an implementation patch from the mock or configured LLM client.
 4. Applies the patch and runs the configured lint and test commands.
 5. Enforces branch, allowed-path, dependency, secret, and budget guardrails.
-6. Commits the successful change in the sandbox and exports patch, check, and
-   context-report artifacts.
+6. Commits the successful change to the task branch and exports a Git bundle,
+   patch, check, context, and implementation-report artifacts.
 7. Returns a structured Contract v1.0 result envelope.
 
 The implementation never merges into `main` and never pushes to a remote.
@@ -34,6 +34,12 @@ The sandbox checks out an existing task branch when present or creates it from
 the requested base branch. It verifies the active branch before applying a
 patch and committing, and reports the task branch and full commit ID in the
 result envelope.
+
+The successful result reports the task branch and full commit hash. Its
+`implementation_report` artifact lists changed files, per-file insertion and
+deletion counts, a diff summary, and assumptions that need human review. Commit
+subjects include both the task ID and ticket ID. A verified Git bundle preserves
+the committed task branch after the temporary sandbox is removed.
 
 Development checks are selected from the repository's existing configuration.
 This project uses Ruff lint (`ruff check .`), Ruff formatting

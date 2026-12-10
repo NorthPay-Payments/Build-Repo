@@ -7,7 +7,7 @@ import json
 import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from builder_agent.contracts import TaskEnvelope
 from builder_agent.guardrails import check_secrets
@@ -26,9 +26,20 @@ class LLMClient(Protocol):
         task: TaskEnvelope,
         iteration: int,
         previous_output: str,
-        context: RepositoryContext | None = None,
     ) -> GenerationResponse:
         """Return a unified diff for the next implementation attempt."""
+
+
+@runtime_checkable
+class ContextAwareLLMClient(Protocol):
+    def generate_with_context(
+        self,
+        task: TaskEnvelope,
+        iteration: int,
+        previous_output: str,
+        context: RepositoryContext | None,
+    ) -> GenerationResponse:
+        """Generate a patch with selected repository context."""
 
 
 class MockLLMClient:
@@ -43,9 +54,8 @@ class MockLLMClient:
         task: TaskEnvelope,
         iteration: int,
         previous_output: str,
-        context: RepositoryContext | None = None,
     ) -> GenerationResponse:
-        del previous_output, context
+        del previous_output
         self.calls += 1
         if iteration <= len(self.responses):
             return self.responses[iteration - 1]
@@ -135,6 +145,15 @@ class GeminiLLMClient:
         previous_output: str,
         context: RepositoryContext | None = None,
     ) -> GenerationResponse:
+        return self.generate_with_context(task, iteration, previous_output, context)
+
+    def generate_with_context(
+        self,
+        task: TaskEnvelope,
+        iteration: int,
+        previous_output: str,
+        context: RepositoryContext | None,
+    ) -> GenerationResponse:
         request = {
             "task": asdict(task),
             "iteration": iteration,
@@ -209,6 +228,15 @@ class CachingLLMClient:
         previous_output: str,
         context: RepositoryContext | None = None,
     ) -> GenerationResponse:
+        return self.generate_with_context(task, iteration, previous_output, context)
+
+    def generate_with_context(
+        self,
+        task: TaskEnvelope,
+        iteration: int,
+        previous_output: str,
+        context: RepositoryContext | None,
+    ) -> GenerationResponse:
         key_data = json.dumps(
             {
                 "task_id": task.task_id,
@@ -223,6 +251,14 @@ class CachingLLMClient:
         cache_file = self.cache_dir / f"{key}.json"
         if cache_file.exists():
             return GenerationResponse(**json.loads(cache_file.read_text(encoding="utf-8")))
-        response = self.client.generate(task, iteration, previous_output, context)
+        if isinstance(self.client, ContextAwareLLMClient):
+            response = self.client.generate_with_context(
+                task,
+                iteration,
+                previous_output,
+                context,
+            )
+        else:
+            response = self.client.generate(task, iteration, previous_output)
         cache_file.write_text(json.dumps(response.__dict__), encoding="utf-8")
         return response

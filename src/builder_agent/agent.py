@@ -6,6 +6,7 @@ import json
 import re
 import time
 from collections.abc import Mapping, Sequence
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from builder_agent.approval import ApprovalContext, verify_task_approval
@@ -26,7 +27,10 @@ from builder_agent.guardrails import (
     check_target_branch,
     validate_allowed_path_patterns,
 )
-from builder_agent.llm_client import GenerationResponse, LLMClient
+from builder_agent.llm_client import (
+    ContextAwareLLMClient,
+    LLMClient,
+)
 from builder_agent.project_tools import discover_project_tools
 from builder_agent.repository_context import RepositoryContext, build_repository_context
 from builder_agent.sandbox import CommandResult, LocalSandbox
@@ -172,12 +176,19 @@ class BuilderAgent:
                         max_seconds=task.budget.max_seconds,
                         max_iterations=task.constraints.max_iterations,
                     )
-                    response: GenerationResponse = self.llm_client.generate(
-                        task,
-                        iteration,
-                        previous_output,
-                        repository_context,
-                    )
+                    if isinstance(self.llm_client, ContextAwareLLMClient):
+                        response = self.llm_client.generate_with_context(
+                            task,
+                            iteration,
+                            previous_output,
+                            repository_context,
+                        )
+                    else:
+                        response = self.llm_client.generate(
+                            task,
+                            iteration,
+                            previous_output,
+                        )
                     if response.tokens < 0:
                         raise RuntimeError("LLM client returned a negative token count.")
                     tokens += response.tokens
@@ -219,13 +230,38 @@ class BuilderAgent:
                         check_dependency_changes(changes, task.constraints.no_new_dependencies)
                         check_secrets({path: current for path, (_old, current) in changes.items()})
                         artifact_path = self.repo_path / "sandbox_runs" / task.run_id / "patch.diff"
-                        sandbox.export_patch(artifact_path)
                         check_report_path = artifact_path.with_name("checks.json")
                         check_report_path.write_text(
                             self._serialize_check_report(checks) + "\n",
                             encoding="utf-8",
                         )
-                        commit = sandbox.commit(f"Implement {task.inputs.ticket_id}")
+                        diff_summary, changed_files = self._summarize_changes(changes)
+                        implementation_report_path = artifact_path.with_name("implementation.json")
+                        commit = sandbox.commit(
+                            f"Implement {task.task_id}: {task.inputs.ticket_id}"
+                        )
+                        sandbox.export_patch(artifact_path)
+                        bundle_path = artifact_path.with_name("task-branch.bundle")
+                        sandbox.export_bundle(bundle_path)
+                        implementation_report_path.write_text(
+                            json.dumps(
+                                {
+                                    "task_id": task.task_id,
+                                    "ticket_id": task.inputs.ticket_id,
+                                    "branch": branch,
+                                    "commit": commit,
+                                    "commit_message": (
+                                        f"Implement {task.task_id}: {task.inputs.ticket_id}"
+                                    ),
+                                    "modified_files": changed_files,
+                                    "diff_summary": diff_summary,
+                                    "assumptions_requiring_review": context_assumptions,
+                                },
+                                indent=2,
+                            )
+                            + "\n",
+                            encoding="utf-8",
+                        )
                         configured_lint_tools = [
                             name for name in (linter_name, formatter_name) if name is not None
                         ]
@@ -237,8 +273,20 @@ class BuilderAgent:
                         )
                         artifacts.append(
                             Artifact(
+                                type="git_bundle",
+                                uri=str(bundle_path.relative_to(self.repo_path)),
+                            )
+                        )
+                        artifacts.append(
+                            Artifact(
                                 type="check_report",
                                 uri=str(check_report_path.relative_to(self.repo_path)),
+                            )
+                        )
+                        artifacts.append(
+                            Artifact(
+                                type="implementation_report",
+                                uri=str(implementation_report_path.relative_to(self.repo_path)),
                             )
                         )
                         artifacts.append(context_artifact)
@@ -248,7 +296,7 @@ class BuilderAgent:
                             branch=branch,
                             commit=commit,
                             summary=(
-                                f"Implemented {task.inputs.ticket_id}; "
+                                f"Implemented {task.inputs.ticket_id}; {diff_summary}; "
                                 f"{', '.join(configured_lint_tools) or 'lint checks'} "
                                 f"and {test_framework or 'unit tests'} passed."
                             ),
@@ -284,6 +332,7 @@ class BuilderAgent:
                 **base_result,
                 status="failed",
                 branch=branch,
+                commit=commit,
                 summary="Builder execution failed.",
                 artifacts=([context_artifact] if context_artifact is not None else []),
                 assumptions=context_assumptions,
@@ -331,6 +380,41 @@ class BuilderAgent:
             for check in checks
         ]
         return json.dumps(report, indent=2)
+
+    @staticmethod
+    def _summarize_changes(
+        changes: dict[str, tuple[str, str]],
+    ) -> tuple[str, list[dict[str, int | str]]]:
+        modified_files: list[dict[str, int | str]] = []
+        for path, (previous, current) in sorted(changes.items()):
+            matcher = SequenceMatcher(
+                a=previous.splitlines(),
+                b=current.splitlines(),
+                autojunk=False,
+            )
+            insertions = 0
+            deletions = 0
+            for (
+                operation,
+                first_start,
+                first_end,
+                second_start,
+                second_end,
+            ) in matcher.get_opcodes():
+                if operation in {"replace", "delete"}:
+                    deletions += first_end - first_start
+                if operation in {"replace", "insert"}:
+                    insertions += second_end - second_start
+            modified_files.append({"path": path, "insertions": insertions, "deletions": deletions})
+
+        file_count = len(modified_files)
+        insertions = sum(int(item["insertions"]) for item in modified_files)
+        deletions = sum(int(item["deletions"]) for item in modified_files)
+        summary = (
+            f"{file_count} file(s) changed, {insertions} insertion(s)(+), "
+            f"{deletions} deletion(s)(-)"
+        )
+        return summary, modified_files
 
     @staticmethod
     def _metrics(iterations: int, tokens: int, started: float) -> Metrics:

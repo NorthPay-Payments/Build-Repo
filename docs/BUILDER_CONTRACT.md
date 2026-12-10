@@ -91,8 +91,10 @@ All fields shown below are required. Return the same version, run_id, and task_i
   },
   "artifacts": [
     {"type": "patch", "uri": "sandbox_runs/run-0007/patch.diff"},
+    {"type": "git_bundle", "uri": "sandbox_runs/run-0007/task-branch.bundle"},
     {"type": "check_report", "uri": "sandbox_runs/run-0007/checks.json"},
-    {"type": "context_report", "uri": "sandbox_runs/run-0007/context.json"}
+    {"type": "context_report", "uri": "sandbox_runs/run-0007/context.json"},
+    {"type": "implementation_report", "uri": "sandbox_runs/run-0007/implementation.json"}
   ],
   "metrics": {
     "iterations": 1,
@@ -108,10 +110,18 @@ These values are examples, not measured results.
 - branch and commit may be null on unsuccessful runs when no branch or commit exists. Successful results require both, including the full commit ID.
 - summary explains the changes and completion or stopping reason.
 - assumptions is an array of strings, empty when none. Blocking uncertainty requires clarification.
-- artifacts contains type/uri references accessible to the Orchestrator without exposed credentials. Success requires a diff and check report.
+- artifacts contains type/uri references accessible to the Orchestrator without exposed credentials. Success requires a patch, Git bundle, check report, and implementation report.
 - `context_report` records selected repository paths, symbols, imports,
   dependencies, conventions, assumptions, and detected conflicts; it omits
   source contents.
+- `implementation_report` records the task and ticket IDs, task branch, full
+  commit hash and subject, changed paths with insertion/deletion counts, an
+  aggregate diff summary, and assumptions requiring human review.
+- `git_bundle` preserves the committed task branch after the temporary sandbox
+  is removed. The patch is exported after commit so it contains the committed
+  changes.
+- Commit subjects include the task ID and ticket ID. The `outputs.branch` and
+  `outputs.commit` fields provide the task branch and full commit hash directly.
 - The check report records check commands, outcomes, and available logs. Not-run checks must not be reported as passing.
 - metrics records actual repair attempts, total model tokens, and elapsed seconds. Counts are non-negative integers; seconds is non-negative. Agree measurement support before implementation; never invent values.
 - errors is an array of objects with code and message strings. It is empty for success and non-empty otherwise.

@@ -71,9 +71,14 @@ directly to the user's checked-out branch.
   configured lint, formatting, and test commands without installing tools.
 - [`guardrails.py`](../../src/builder_agent/guardrails.py) enforces protected
   branch, allowed path, dependency, secret, and execution-budget rules.
-- Successful runs export a patch, check report, and context report under
-  `sandbox_runs/` and return task-branch and commit information in the result
-  envelope. Clarification results also include the context report.
+- Successful runs commit with a subject containing the task ID and ticket ID,
+  export a patch after commit, a verified Git bundle, check report, context
+  report, and implementation report under `sandbox_runs/`, and return
+  task-branch and full commit information in the result envelope. The bundle
+  preserves the task branch after temporary workspace cleanup. The
+  implementation report lists modified paths, insertion and deletion counts,
+  a diff summary, and assumptions for human review. Clarification results also
+  include the context report.
 
 ## Consequences
 
