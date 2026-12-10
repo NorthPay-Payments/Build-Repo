@@ -41,11 +41,18 @@ deletion counts, a diff summary, assumptions that need human review, and every
 lint, formatter, and test result with captured output across repair attempts.
 The agent also records a baseline run before generation to help distinguish
 pre-existing failures from regressions, and avoids retrying failures classified
-as unrelated. Failures it cannot attribute are reported for human review.
-Failed final checks produce a failed result and report; they are never reported
-as successful. Commit subjects include both the task ID and ticket ID. A
-verified Git bundle preserves the committed task branch after the temporary
-sandbox is removed.
+as unrelated. It records the initial implementation and each repair separately,
+reruns configured checks after every repair, and allows at most three repairs
+after the initial attempt. Existing tests cannot be changed to silence a failure
+unless the task explicitly asks for test changes, and test-runner configuration
+cannot be changed without explicit acceptance. Failures it cannot attribute are
+reported for human review.
+When checks remain unresolved, the failed result names them, summarizes
+attempted repairs, includes available diagnostics, and has no commit. The
+implementation report distinguishes unresolved checks from historical failures
+and preserves evidence for human or downstream-agent investigation. Commit
+subjects include both the task ID and ticket ID. A verified Git bundle preserves
+the committed task branch after the temporary sandbox is removed.
 
 Development checks are selected from the repository's existing configuration.
 This project uses Ruff lint (`ruff check .`), Ruff formatting

@@ -85,7 +85,7 @@
       "additionalProperties": false,
       "required": ["allowed_paths"],
       "properties": {
-        "max_iterations": { "type": "integer", "minimum": 0, "default": 3 },
+        "max_iterations": { "type": "integer", "minimum": 0, "maximum": 3, "default": 3 },
         "no_new_dependencies": { "type": "boolean", "default": true },
         "allowed_paths": {
           "type": "array",

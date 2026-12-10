@@ -274,6 +274,11 @@ def test_b06_failed_checks_trigger_repair(api_repo, task):
     assert any(entry["iteration"] == 1 and not entry["passed"] for entry in checks)
     assert any(entry["iteration"] == 2 and entry["passed"] for entry in checks)
     assert all(entry["passed"] for entry in checks if entry["iteration"] == 2)
+    assert {
+        (entry["attempt_type"], entry["repair_attempt"])
+        for entry in checks
+        if entry["phase"] == "implementation"
+    } == {("initial_implementation", 0), ("repair", 1)}
 
 
 def test_b07_builder_stops_at_iteration_limit(api_repo, task):
@@ -281,9 +286,8 @@ def test_b07_builder_stops_at_iteration_limit(api_repo, task):
     model = ScriptedModel([""])
     result = runner(api_repo, model, approval()).run(task)
     assert result.status == "failed", result.errors
-    # Team agreement on total-attempt versus repair-only counting is outstanding.
-    # This test checks the common upper bound, without pretending to settle it.
-    assert 1 <= len(model.calls) <= task.constraints.max_iterations + 1
+    assert len(model.calls) == task.constraints.max_iterations + 1
+    assert result.metrics.iterations == task.constraints.max_iterations
     assert result.errors
     assert result.outputs.commit is None
 

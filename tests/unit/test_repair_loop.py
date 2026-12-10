@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,14 @@ index 5ecf2d4..23aef0c 100644
  def validate_refund(amount, original_amount):
 -    return 0 < amount < original_amount
 +    return 0 < amount <= original_amount
+"""
+WEAKENING_TEST_PATCH = """\
+diff --git a/tests/test_refunds.py b/tests/test_refunds.py
+--- a/tests/test_refunds.py
++++ b/tests/test_refunds.py
+@@ -9 +9 @@
+-    assert validate_refund(100, 100)
++    assert True
 """
 
 
@@ -105,7 +114,7 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path, monkeypatch):
     result = agent.run(validate_task_envelope(_task()))
 
     assert result.status == "succeeded"
-    assert result.metrics.iterations == 2
+    assert result.metrics.iterations == 1
     assert client.calls == 2
     assert result.outputs.branch == _task()["inputs"]["repo_ref"]["branch"]
     assert result.outputs.commit is not None
@@ -149,6 +158,13 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path, monkeypatch):
         "pre_existing_task_related",
         "resolved_baseline_failure",
     ]
+    assert [
+        (attempt["type"], attempt["repair_attempt"], attempt["outcome"])
+        for attempt in implementation_report["attempts"]
+    ] == [
+        ("initial_implementation", 0, "checks_failed"),
+        ("repair", 1, "succeeded"),
+    ]
     assert len(implementation_report["failed_checks"]) == 2
     assert implementation_report["modified_files"] == [
         {"path": "src/northpay/refunds.py", "insertions": 1, "deletions": 1}
@@ -164,14 +180,17 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path, monkeypatch):
         for check in check_report
         if check["iteration"] == 2
     )
+    assert {
+        (check["attempt_type"], check["repair_attempt"])
+        for check in check_report
+        if check["phase"] == "implementation"
+    } == {("initial_implementation", 0), ("repair", 1)}
     assert all("command" in check and "output" in check for check in check_report)
 
 
-def test_agent_stops_when_iteration_cap_is_exhausted(tmp_path):
+def test_agent_stops_after_three_repair_attempts(tmp_path):
     repo = _repository(tmp_path)
-    client = MockLLMClient(
-        [GenerationResponse(patch="", tokens=1), GenerationResponse(patch="", tokens=1)]
-    )
+    client = MockLLMClient([GenerationResponse(patch="", tokens=1) for _ in range(4)])
     agent = BuilderAgent(
         client,
         repo_path=repo,
@@ -180,12 +199,72 @@ def test_agent_stops_when_iteration_cap_is_exhausted(tmp_path):
         approval_context=_approval(),
     )
 
-    result = agent.run(validate_task_envelope(_task(max_iterations=2)))
+    result = agent.run(validate_task_envelope(_task(max_iterations=3)))
 
     assert result.status == "failed"
-    assert result.metrics.iterations == 2
-    assert client.calls == 2
-    assert "iteration limit" in result.outputs.summary
+    assert result.metrics.iterations == 3
+    assert client.calls == 4
+    assert result.outputs.commit is None
+    assert "repair limit" in result.outputs.summary
+    assert "Repairs attempted: 3" in result.outputs.summary
+    assert "Unresolved checks:" in result.outputs.summary
+    assert "Failed check:" in result.errors[0]
+    assert "tests/test_refunds.py::test_refund_boundaries" in result.errors[0]
+    assert "AssertionError" in result.errors[0]
+    report_artifact = next(
+        artifact for artifact in result.artifacts if artifact.type == "implementation_report"
+    )
+    report = json.loads((repo / report_artifact.uri).read_text())
+    assert report["status"] == "failed"
+    assert [attempt["repair_attempt"] for attempt in report["attempts"]] == [0, 1, 2, 3]
+    assert [attempt["type"] for attempt in report["attempts"]] == [
+        "initial_implementation",
+        "repair",
+        "repair",
+        "repair",
+    ]
+    assert report["attempts"][-1]["outcome"] == "repair_limit_reached"
+    assert len(report["attempt_summary"]) == 4
+    assert len(report["unresolved_checks"]) == 1
+    assert report["unresolved_checks"][0]["phase"] == "implementation"
+    assert len(report["unresolved_problems"]) == 1
+    assert report["unresolved_problems"][0]["classification"] == ("pre_existing_task_related")
+    assert "test_refund_boundaries" in report["unresolved_problems"][0]["root_cause"]
+
+
+def test_agent_rejects_prevalidated_task_with_more_than_three_repairs(tmp_path):
+    repo = _repository(tmp_path)
+    task = validate_task_envelope(_task())
+    task = replace(
+        task,
+        constraints=replace(task.constraints, max_iterations=4),
+    )
+    client = MockLLMClient([GenerationResponse(patch=FIXING_PATCH, tokens=1)])
+    agent = BuilderAgent(client, repo_path=repo, approval_context=_approval())
+
+    result = agent.run(task)
+
+    assert result.status == "blocked_by_guardrail"
+    assert "integer from 0 to 3" in "\n".join(result.errors)
+    assert client.calls == 0
+
+
+def test_zero_repair_limit_still_allows_initial_implementation(tmp_path):
+    repo = _repository(tmp_path)
+    client = MockLLMClient([GenerationResponse(patch=FIXING_PATCH, tokens=1)])
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        lint_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-m", "pytest", "-q"),
+        approval_context=_approval(),
+    )
+
+    result = agent.run(validate_task_envelope(_task(max_iterations=0)))
+
+    assert result.status == "succeeded"
+    assert client.calls == 1
+    assert result.metrics.iterations == 0
 
 
 def test_agent_turns_budget_breach_into_guardrail_status(tmp_path):
@@ -205,7 +284,7 @@ def test_agent_turns_budget_breach_into_guardrail_status(tmp_path):
 
     assert result.status == "blocked_by_guardrail"
     assert client.calls == 1
-    assert result.metrics.iterations == 1
+    assert result.metrics.iterations == 0
 
 
 def test_agent_reports_missing_development_tool(tmp_path):
@@ -255,7 +334,7 @@ def test_agent_reports_failed_unit_tests_without_claiming_success(tmp_path):
         approval_context=_approval(),
     )
 
-    result = agent.run(validate_task_envelope(_task(max_iterations=1)))
+    result = agent.run(validate_task_envelope(_task(max_iterations=0)))
 
     assert result.status == "failed"
     assert result.outputs.commit is None
@@ -303,7 +382,7 @@ def test_agent_identifies_check_failure_introduced_by_implementation(tmp_path):
         approval_context=_approval(),
     )
 
-    result = agent.run(validate_task_envelope(_task(max_iterations=1)))
+    result = agent.run(validate_task_envelope(_task(max_iterations=0)))
 
     assert result.status == "failed"
     assert result.outputs.commit is None
@@ -316,6 +395,34 @@ def test_agent_identifies_check_failure_introduced_by_implementation(tmp_path):
     assert analysis["classification"] == "likely_implementation_related"
     assert analysis["confidence"] == "moderate"
     assert "AssertionError" in analysis["root_cause"]
+
+
+def test_agent_blocks_weakening_existing_tests(tmp_path):
+    repo = _repository(tmp_path)
+    client = MockLLMClient([GenerationResponse(patch=WEAKENING_TEST_PATCH, tokens=1)])
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        lint_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-m", "pytest", "-q"),
+        approval_context=_approval(),
+    )
+
+    result = agent.run(validate_task_envelope(_task()))
+
+    assert result.status == "blocked_by_guardrail"
+    assert "explicit test changes" in "\n".join(result.errors)
+    assert client.calls == 1
+    check_report_artifact = next(
+        artifact for artifact in result.artifacts if artifact.type == "check_report"
+    )
+    check_report = json.loads((repo / check_report_artifact.uri).read_text())
+    assert all(check["phase"] == "baseline" for check in check_report)
+    implementation_report_artifact = next(
+        artifact for artifact in result.artifacts if artifact.type == "implementation_report"
+    )
+    implementation_report = json.loads((repo / implementation_report_artifact.uri).read_text())
+    assert implementation_report["attempts"][-1]["outcome"] == "blocked_by_guardrail"
 
 
 def test_agent_does_not_retry_for_unrelated_existing_failure(tmp_path):

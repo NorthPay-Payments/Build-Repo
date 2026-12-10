@@ -115,13 +115,13 @@ def test_context_withholds_relevant_files_containing_secrets(tmp_path: Path) -> 
     assert any("potential secret material" in item for item in context.missing_information)
 
 
-def test_context_reports_zero_iterations_as_a_constraint_conflict(tmp_path: Path) -> None:
+def test_context_allows_initial_implementation_with_zero_repair_attempts(tmp_path: Path) -> None:
     payload = json.loads(json.dumps(TASK_TEMPLATE))
     payload["constraints"]["max_iterations"] = 0
 
     context = build_repository_context(tmp_path, _task(payload))
 
-    assert any("max_iterations is 0" in item for item in context.constraint_conflicts)
+    assert not any("max_iterations" in item for item in context.constraint_conflicts)
 
 
 def test_context_does_not_flag_a_dependency_prohibition_as_a_request(

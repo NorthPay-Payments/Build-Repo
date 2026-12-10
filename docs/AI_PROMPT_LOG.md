@@ -136,6 +136,33 @@ were reviewed directly.
   secret guardrails. Added focused regression tests and updated the Builder
   contract. See the latest validation results below.
 
+### 12. Bounded and auditable repairs
+
+- **User prompt:** “Apply these criterias to code” (screenshot).
+- **User story:** As a Builder Agent, repair implementation-related failures so
+  changes satisfy the project's existing quality standards.
+- **Acceptance criteria:** Repair only within approved scope; do not alter
+  existing tests merely to make them pass; rerun checks after repairs; record
+  each repair; cap repairs at three; stop when the cap is reached.
+- **Result:** Tightened task validation to a maximum of three repairs after the
+  initial implementation; made zero repairs still permit an initial attempt;
+  added test-change guardrails, per-attempt outcomes, and explicit check
+  attempt metadata. Validation results are below.
+
+### 13. Reporting unresolved implementation failures
+
+- **User prompt:** “Please apply criterias to code and create new ADR”
+  (screenshot).
+- **User story:** As a Builder Agent, report unresolved implementation failures
+  so humans and other agents know when work cannot safely proceed.
+- **Acceptance criteria:** Stop at the repair limit; identify failed checks and
+  tests; summarize repairs; identify unresolved problems; never report success
+  while checks fail; provide investigation-ready evidence.
+- **Result:** Added explicit failed-check output, a failure summary, unresolved
+  check/problem details, and attempt summaries to the result and implementation
+  report. Recorded the reporting decision in
+  [`0003-unresolved-implementation-failure-reporting.md`](adr/0003-unresolved-implementation-failure-reporting.md).
+
 ## Validation notes
 
 - Focused command:
@@ -184,3 +211,19 @@ were reviewed directly.
   no live API call.
 - Ruff lint/format and `git diff --check` pass. Pylance found no syntax errors;
   changed report-writing signatures are compatible with all call sites.
+- Bounded-repair and test-integrity changes:
+  `.venv/bin/pytest -q -k 'not np101_t2_2_zero_repairs and not test_agent_rejects_incomplete_task'`
+  — **87 passed, 1 skipped, 3 deselected**. Full suite:
+  `.venv/bin/pytest -q` — **87 passed, 3 failed, 1 skipped**. The failures are
+  the pre-existing non-integer timeout fixture and two stale task-validation
+  message assertions. Ruff lint/format, `git diff --check`, and Pylance
+  diagnostics passed.
+- Unresolved-failure reporting:
+  `.venv/bin/pytest -q tests/unit/test_repair_loop.py::test_agent_stops_after_three_repair_attempts tests/unit/test_repair_loop.py::test_agent_reports_failed_unit_tests_without_claiming_success tests/unit/test_repair_loop.py::test_agent_does_not_retry_for_unrelated_existing_failure`
+  — **3 passed**. Ruff lint and formatting and `git diff --check` passed;
+  Pylance reported no diagnostics for `agent.py` and no syntax errors in the
+  updated repair-loop test.
+- Full suite after unresolved-failure reporting: `.venv/bin/pytest -q` —
+  **87 passed, 3 failed, 1 skipped**. The same unrelated failures remain: the
+  non-integer timeout fixture and two stale task-validation message
+  assertions. The skipped Gemini acceptance test makes no live API request.

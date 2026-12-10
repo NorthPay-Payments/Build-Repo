@@ -11,6 +11,7 @@ from pathlib import Path
 
 from builder_agent.approval import ApprovalContext, verify_task_approval
 from builder_agent.contracts import (
+    MAX_REPAIR_ATTEMPTS,
     Artifact,
     Metrics,
     ResultEnvelope,
@@ -25,6 +26,7 @@ from builder_agent.guardrails import (
     check_dependency_changes,
     check_secrets,
     check_target_branch,
+    check_test_changes,
     validate_allowed_path_patterns,
 )
 from builder_agent.llm_client import (
@@ -79,7 +81,7 @@ class BuilderAgent:
             "run_id": task.run_id,
             "task_id": task.task_id,
         }
-        iterations = 0
+        repair_attempts = 0
         tokens = 0
         artifacts: list[Artifact] = []
         context_artifact: Artifact | None = None
@@ -87,6 +89,7 @@ class BuilderAgent:
         context_assumptions: list[str] = []
         check_results: list[dict[str, object]] = []
         failure_analysis: list[dict[str, object]] = []
+        attempt_history: list[dict[str, object]] = []
         changed_files: list[dict[str, int | str]] = []
         diff_summary = "No modified files."
         implementation_report_artifact: Artifact | None = None
@@ -97,6 +100,15 @@ class BuilderAgent:
             if task.agent != "builder" or task.type != "implement_task":
                 raise ValueError(
                     "Builder Agent requires agent='builder' and type='implement_task'."
+                )
+            repair_limit = task.constraints.max_iterations
+            if (
+                isinstance(repair_limit, bool)
+                or not isinstance(repair_limit, int)
+                or not 0 <= repair_limit <= MAX_REPAIR_ATTEMPTS
+            ):
+                raise GuardrailViolation(
+                    f"Repair limit must be an integer from 0 to {MAX_REPAIR_ATTEMPTS}."
                 )
             verify_task_approval(task, self.approval_context)
             check_target_branch(branch)
@@ -123,7 +135,7 @@ class BuilderAgent:
             check_budget(
                 tokens=0,
                 seconds=time.monotonic() - started,
-                iterations=0,
+                iterations=repair_attempts,
                 max_tokens=task.budget.max_tokens,
                 max_seconds=task.budget.max_seconds,
                 max_iterations=task.constraints.max_iterations,
@@ -136,7 +148,7 @@ class BuilderAgent:
                     status="needs_clarification",
                     branch=branch,
                     summary="Acceptance criteria are empty or ambiguous.",
-                    metrics=self._metrics(iterations, tokens, started),
+                    metrics=self._metrics(repair_attempts, tokens, started),
                 )
 
             with LocalSandbox(
@@ -169,7 +181,7 @@ class BuilderAgent:
                         artifacts=[context_artifact],
                         assumptions=context_assumptions,
                         errors=context_issues,
-                        metrics=self._metrics(iterations, tokens, started),
+                        metrics=self._metrics(repair_attempts, tokens, started),
                     )
 
                 baseline_checks = sandbox.run_checks()
@@ -186,7 +198,7 @@ class BuilderAgent:
                 check_budget(
                     tokens=tokens,
                     seconds=time.monotonic() - started,
-                    iterations=iterations,
+                    iterations=repair_attempts,
                     max_tokens=task.budget.max_tokens,
                     max_seconds=task.budget.max_seconds,
                     max_iterations=task.constraints.max_iterations,
@@ -202,6 +214,7 @@ class BuilderAgent:
                         assumptions=context_assumptions,
                         checks=check_results,
                         failure_analysis=failure_analysis,
+                        attempts=attempt_history,
                     )
                     return self._result(
                         **base_result,
@@ -215,41 +228,53 @@ class BuilderAgent:
                         ),
                         assumptions=context_assumptions,
                         errors=[self._format_check_output(baseline_checks)],
-                        metrics=self._metrics(iterations, tokens, started),
+                        metrics=self._metrics(repair_attempts, tokens, started),
                     )
 
                 previous_output = ""
                 checks: list[CommandResult] = []
-                for iteration in range(1, task.constraints.max_iterations + 1):
+                for attempt in range(1, task.constraints.max_iterations + 2):
                     check_budget(
                         tokens=tokens,
                         seconds=time.monotonic() - started,
-                        iterations=iterations,
+                        iterations=repair_attempts,
                         max_tokens=task.budget.max_tokens,
                         max_seconds=task.budget.max_seconds,
                         max_iterations=task.constraints.max_iterations,
                     )
+                    repair_attempt = max(0, attempt - 1)
+                    attempt_record: dict[str, object] = {
+                        "attempt": attempt,
+                        "type": "initial_implementation" if attempt == 1 else "repair",
+                        "repair_attempt": repair_attempt,
+                        "outcome": "in_progress",
+                        "changed_paths": [],
+                        "checks": [],
+                    }
+                    attempt_history.append(attempt_record)
+                    if attempt > 1:
+                        repair_attempts = repair_attempt
                     if isinstance(self.llm_client, ContextAwareLLMClient):
                         response = self.llm_client.generate_with_context(
                             task,
-                            iteration,
+                            attempt,
                             previous_output,
                             repository_context,
                         )
                     else:
                         response = self.llm_client.generate(
                             task,
-                            iteration,
+                            attempt,
                             previous_output,
                         )
                     if response.tokens < 0:
+                        attempt_record["outcome"] = "invalid_response"
                         raise RuntimeError("LLM client returned a negative token count.")
                     tokens += response.tokens
-                    iterations = iteration
                     check_budget(
                         tokens=tokens,
                         seconds=time.monotonic() - started,
-                        iterations=iterations,
+                        iterations=repair_attempts,
                         max_tokens=task.budget.max_tokens,
                         max_seconds=task.budget.max_seconds,
                         max_iterations=task.constraints.max_iterations,
@@ -257,8 +282,17 @@ class BuilderAgent:
                     sandbox.apply_patch(response.patch)
                     paths = sandbox.modified_paths()
                     changes = sandbox.file_changes(paths)
+                    attempt_record["changed_paths"] = paths
                     diff_summary, changed_files = self._summarize_changes(changes)
                     check_allowed_paths(paths, task.constraints.allowed_paths or [])
+                    task_text = " ".join(
+                        (
+                            task.inputs.task_spec.title,
+                            task.inputs.task_spec.description,
+                            *task.inputs.task_spec.acceptance,
+                        )
+                    )
+                    check_test_changes(changes, task_text)
                     check_dependency_changes(changes, task.constraints.no_new_dependencies)
                     check_secrets({path: current for path, (_, current) in changes.items()})
 
@@ -266,8 +300,10 @@ class BuilderAgent:
                     check_results.extend(
                         self._check_report_entries(
                             checks,
-                            iteration=iteration,
+                            iteration=attempt,
                             phase="implementation",
+                            attempt_type=str(attempt_record["type"]),
+                            repair_attempt=repair_attempt,
                         )
                     )
                     current_check_report_artifact = self._write_check_report(
@@ -275,10 +311,34 @@ class BuilderAgent:
                         check_results,
                     )
                     check_report_artifact = current_check_report_artifact
+                    attempt_record["checks"] = [
+                        {
+                            "command": list(check.command),
+                            "exit_code": check.exit_code,
+                            "passed": check.passed,
+                            "tool_unavailable": check.tool_unavailable,
+                        }
+                        for check in checks
+                    ]
+                    attempt_record["failed_checks"] = [
+                        {
+                            "command": list(check.command),
+                            "exit_code": check.exit_code,
+                            "tool_unavailable": check.tool_unavailable,
+                            "diagnostics": self._diagnostic_lines(check.output),
+                        }
+                        for check in checks
+                        if not check.passed
+                    ]
+                    attempt_record["outcome"] = (
+                        "checks_passed"
+                        if all(check.passed for check in checks)
+                        else "checks_failed"
+                    )
                     iteration_analysis = self._analyze_check_failures(
                         baseline_checks=baseline_checks,
                         checks=checks,
-                        iteration=iteration,
+                        iteration=attempt,
                         modified_paths=paths,
                         relevant_paths=[
                             item.path
@@ -299,12 +359,13 @@ class BuilderAgent:
                     check_budget(
                         tokens=tokens,
                         seconds=time.monotonic() - started,
-                        iterations=iterations,
+                        iterations=repair_attempts,
                         max_tokens=task.budget.max_tokens,
                         max_seconds=task.budget.max_seconds,
                         max_iterations=task.constraints.max_iterations,
                     )
                     if any(check.tool_unavailable for check in checks):
+                        attempt_record["outcome"] = "tool_unavailable"
                         implementation_report_artifact = self._write_implementation_report(
                             task=task,
                             branch=branch,
@@ -315,6 +376,7 @@ class BuilderAgent:
                             assumptions=context_assumptions,
                             checks=check_results,
                             failure_analysis=failure_analysis,
+                            attempts=attempt_history,
                         )
                         return self._result(
                             **base_result,
@@ -328,9 +390,10 @@ class BuilderAgent:
                             ],
                             assumptions=context_assumptions,
                             errors=[previous_output],
-                            metrics=self._metrics(iterations, tokens, started),
+                            metrics=self._metrics(repair_attempts, tokens, started),
                         )
                     if all(result.passed for result in checks):
+                        attempt_record["outcome"] = "succeeded"
                         check_allowed_paths(paths, task.constraints.allowed_paths or [])
                         check_dependency_changes(changes, task.constraints.no_new_dependencies)
                         check_secrets({path: current for path, (_, current) in changes.items()})
@@ -351,6 +414,7 @@ class BuilderAgent:
                             assumptions=context_assumptions,
                             checks=check_results,
                             failure_analysis=failure_analysis,
+                            attempts=attempt_history,
                         )
                         configured_lint_tools = [
                             name for name in (linter_name, formatter_name) if name is not None
@@ -382,12 +446,20 @@ class BuilderAgent:
                             ),
                             artifacts=artifacts,
                             assumptions=context_assumptions,
-                            metrics=self._metrics(iterations, tokens, started),
+                            metrics=self._metrics(repair_attempts, tokens, started),
                         )
                     if not any(item["repair_actionable"] is True for item in iteration_analysis):
+                        attempt_record["outcome"] = "stopped_on_unrelated_or_undetermined_failure"
                         stopped_for_existing_failures = True
                         break
 
+                if (
+                    not stopped_for_existing_failures
+                    and attempt_history
+                    and repair_attempts >= task.constraints.max_iterations
+                    and attempt_history[-1]["outcome"] == "checks_failed"
+                ):
+                    attempt_history[-1]["outcome"] = "repair_limit_reached"
                 failure_details = self._format_check_output(checks)
                 implementation_report_artifact = self._write_implementation_report(
                     task=task,
@@ -399,6 +471,7 @@ class BuilderAgent:
                     assumptions=context_assumptions,
                     checks=check_results,
                     failure_analysis=failure_analysis,
+                    attempts=attempt_history,
                 )
                 failure_artifacts = [context_artifact]
                 if check_report_artifact is not None:
@@ -409,17 +482,23 @@ class BuilderAgent:
                     status="failed",
                     branch=branch,
                     summary=(
-                        "Checks failed with existing or undiagnosed failures; "
-                        "no unrelated fixes were attempted."
-                        if stopped_for_existing_failures
-                        else "Checks remained failing after the iteration limit."
+                        self._format_failure_summary(
+                            checks=checks,
+                            attempts=attempt_history,
+                            repair_attempts=repair_attempts,
+                            repair_limit=task.constraints.max_iterations,
+                            stopped_for_existing_failures=stopped_for_existing_failures,
+                        )
                     ),
                     artifacts=failure_artifacts,
                     assumptions=context_assumptions,
                     errors=[failure_details] if failure_details else [],
-                    metrics=self._metrics(iterations, tokens, started),
+                    metrics=self._metrics(repair_attempts, tokens, started),
                 )
         except GuardrailViolation as error:
+            if attempt_history:
+                attempt_history[-1]["outcome"] = "blocked_by_guardrail"
+                attempt_history[-1]["reason"] = str(error)
             if check_results and implementation_report_artifact is None:
                 implementation_report_artifact = self._write_implementation_report(
                     task=task,
@@ -431,6 +510,7 @@ class BuilderAgent:
                     assumptions=context_assumptions,
                     checks=check_results,
                     failure_analysis=failure_analysis,
+                    attempts=attempt_history,
                 )
             return self._result(
                 **base_result,
@@ -444,9 +524,12 @@ class BuilderAgent:
                 ),
                 assumptions=context_assumptions,
                 errors=[str(error)],
-                metrics=self._metrics(iterations, tokens, started),
+                metrics=self._metrics(repair_attempts, tokens, started),
             )
         except (OSError, RuntimeError, ValueError) as error:
+            if attempt_history:
+                attempt_history[-1]["outcome"] = "execution_error"
+                attempt_history[-1]["reason"] = str(error)
             if check_results and implementation_report_artifact is None:
                 implementation_report_artifact = self._write_implementation_report(
                     task=task,
@@ -458,6 +541,7 @@ class BuilderAgent:
                     assumptions=context_assumptions,
                     checks=check_results,
                     failure_analysis=failure_analysis,
+                    attempts=attempt_history,
                 )
             return self._result(
                 **base_result,
@@ -472,7 +556,7 @@ class BuilderAgent:
                 ),
                 assumptions=context_assumptions,
                 errors=[str(error)],
-                metrics=self._metrics(iterations, tokens, started),
+                metrics=self._metrics(repair_attempts, tokens, started),
             )
 
     def _write_context_report(
@@ -519,6 +603,7 @@ class BuilderAgent:
         assumptions: list[str],
         checks: list[dict[str, object]],
         failure_analysis: list[dict[str, object]],
+        attempts: list[dict[str, object]],
     ) -> Artifact:
         report_path = self.repo_path / "sandbox_runs" / task.run_id / "implementation.json"
         report_path.parent.mkdir(parents=True, exist_ok=True)
@@ -537,6 +622,14 @@ class BuilderAgent:
             "checks": checks,
             "failed_checks": [check for check in checks if check["passed"] is False],
             "failure_analysis": failure_analysis,
+            "attempts": attempts,
+            "attempt_summary": self._attempt_summary(attempts),
+            "unresolved_checks": self._latest_failed_check_entries(checks),
+            "unresolved_problems": self._unresolved_problem_entries(
+                checks,
+                failure_analysis,
+                attempts,
+            ),
         }
         report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         return Artifact(
@@ -551,8 +644,128 @@ class BuilderAgent:
     @staticmethod
     def _format_check_output(checks: list[CommandResult]) -> str:
         return "\n".join(
-            f"$ {' '.join(check.command)} (exit {check.exit_code})\n{check.output}".rstrip()
+            (
+                f"Failed check: $ {' '.join(check.command)} (exit {check.exit_code})\n"
+                f"{check.output or '<no output>'}"
+            )
             for check in checks
+            if not check.passed
+        )
+
+    @staticmethod
+    def _latest_failed_check_entries(checks: list[dict[str, object]]) -> list[dict[str, object]]:
+        implementation_checks = [
+            check for check in checks if check.get("phase") == "implementation"
+        ]
+        latest_checks = implementation_checks or [
+            check for check in checks if check.get("phase") == "baseline"
+        ]
+        if not latest_checks:
+            return []
+        latest_iteration = max(int(check["iteration"]) for check in latest_checks)
+        return [
+            check
+            for check in latest_checks
+            if check["iteration"] == latest_iteration and check["passed"] is False
+        ]
+
+    @staticmethod
+    def _attempt_summary(attempts: list[dict[str, object]]) -> list[str]:
+        summaries = []
+        for attempt in attempts:
+            label = (
+                "Initial implementation"
+                if attempt["type"] == "initial_implementation"
+                else f"Repair {attempt['repair_attempt']}"
+            )
+            changed_paths = attempt.get("changed_paths", [])
+            changed = ", ".join(str(path) for path in changed_paths) or "no files changed"
+            failed_checks = attempt.get("failed_checks", [])
+            failed = (
+                ", ".join(
+                    " ".join(str(part) for part in check["command"]) for check in failed_checks
+                )
+                or "none"
+            )
+            summary = (
+                f"{label}: {attempt['outcome']}; changed paths: {changed}; failed checks: {failed}"
+            )
+            reason = attempt.get("reason")
+            if reason:
+                summary += f"; reason: {reason}"
+            summaries.append(summary)
+        return summaries
+
+    @staticmethod
+    def _unresolved_problem_entries(
+        checks: list[dict[str, object]],
+        failure_analysis: list[dict[str, object]],
+        attempts: list[dict[str, object]],
+    ) -> list[dict[str, object]]:
+        unresolved_checks = BuilderAgent._latest_failed_check_entries(checks)
+        if not unresolved_checks:
+            return []
+        latest_attempt = attempts[-1]["attempt"] if attempts else None
+        latest_analysis = [
+            item
+            for item in failure_analysis
+            if item.get("iteration") == latest_attempt
+            and item.get("classification") != "resolved_baseline_failure"
+        ]
+        analysis_by_command = {tuple(item["command"]): item for item in latest_analysis}
+        problems = []
+        for check in unresolved_checks:
+            analysis = analysis_by_command.get(tuple(check["command"]))
+            problems.append(
+                {
+                    "command": check["command"],
+                    "classification": (analysis["classification"] if analysis else "undetermined"),
+                    "confidence": analysis["confidence"] if analysis else "low",
+                    "root_cause": (
+                        analysis["root_cause"]
+                        if analysis
+                        else "The check failed without an implementation-phase diagnosis."
+                    ),
+                    "diagnostics": (
+                        analysis["diagnostics"]
+                        if analysis
+                        else BuilderAgent._diagnostic_lines(str(check["output"]))
+                    ),
+                }
+            )
+        return problems
+
+    @staticmethod
+    def _format_failure_summary(
+        checks: list[CommandResult],
+        attempts: list[dict[str, object]],
+        repair_attempts: int,
+        repair_limit: int,
+        stopped_for_existing_failures: bool,
+    ) -> str:
+        failed_checks = [check for check in checks if not check.passed]
+        check_names = ", ".join(" ".join(check.command) for check in failed_checks) or "none"
+        diagnostics = sorted(
+            {
+                diagnostic
+                for check in failed_checks
+                for diagnostic in BuilderAgent._diagnostic_lines(check.output)
+            }
+        )
+        problem_summary = "; ".join(diagnostics) or "no diagnostic output was captured"
+        attempt_summary = "; ".join(BuilderAgent._attempt_summary(attempts))
+        if stopped_for_existing_failures:
+            reason = (
+                "Checks failed with existing or undiagnosed failures; "
+                "no unrelated fixes were attempted."
+            )
+        else:
+            reason = f"Checks remained failing after the repair limit of {repair_limit}."
+        return (
+            f"{reason} Repairs attempted: {repair_attempts}. "
+            f"Unresolved checks: {check_names}. "
+            f"Unresolved problems: {problem_summary}. "
+            f"Attempt summary: {attempt_summary or 'no implementation attempts recorded'}."
         )
 
     @staticmethod
@@ -560,9 +773,12 @@ class BuilderAgent:
         checks: list[CommandResult],
         iteration: int,
         phase: str,
+        attempt_type: str | None = None,
+        repair_attempt: int | None = None,
     ) -> list[dict[str, object]]:
-        return [
-            {
+        entries = []
+        for check in checks:
+            entry: dict[str, object] = {
                 "iteration": iteration,
                 "phase": phase,
                 "command": list(check.command),
@@ -571,8 +787,12 @@ class BuilderAgent:
                 "tool_unavailable": check.tool_unavailable,
                 "output": check.output,
             }
-            for check in checks
-        ]
+            if attempt_type is not None:
+                entry["attempt_type"] = attempt_type
+            if repair_attempt is not None:
+                entry["repair_attempt"] = repair_attempt
+            entries.append(entry)
+        return entries
 
     @staticmethod
     def _diagnostic_lines(output: str) -> list[str]:
@@ -748,7 +968,11 @@ class BuilderAgent:
         feedback = (
             "Repair only the failures below that analysis identifies as likely related "
             "to this implementation. Do not edit unrelated code to resolve baseline "
-            "failures.\n" + BuilderAgent._format_check_output(actionable_checks)
+            "failures. Do not change existing tests merely to silence a failure; "
+            "change tests or test-runner configuration only when the acceptance criteria "
+            "explicitly require it. Never skip or weaken tests to obtain a pass. "
+            "Rerun the affected checks after the repair.\n"
+            + BuilderAgent._format_check_output(actionable_checks)
         )
         unrelated = [
             item for item in failure_analysis if item["classification"] == "pre_existing_unrelated"
@@ -796,9 +1020,9 @@ class BuilderAgent:
         return summary, modified_files
 
     @staticmethod
-    def _metrics(iterations: int, tokens: int, started: float) -> Metrics:
+    def _metrics(repair_attempts: int, tokens: int, started: float) -> Metrics:
         return Metrics(
-            iterations=iterations,
+            iterations=repair_attempts,
             tokens=tokens,
             seconds=round(time.monotonic() - started, 3),
         )

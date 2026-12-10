@@ -70,7 +70,8 @@ directly to the user's checked-out branch.
 - [`project_tools.py`](../../src/builder_agent/project_tools.py) discovers
   configured lint, formatting, and test commands without installing tools.
 - [`guardrails.py`](../../src/builder_agent/guardrails.py) enforces protected
-  branch, allowed path, dependency, secret, and execution-budget rules.
+  branch, allowed path, dependency, secret, test-change, and execution-budget
+  rules.
 - Successful runs commit with a subject containing the task ID and ticket ID,
   export a patch after commit, a verified Git bundle, check report, context
   report, and implementation report under `sandbox_runs/`, and return
@@ -80,7 +81,11 @@ directly to the user's checked-out branch.
   a diff summary, and assumptions for human review. Clarification results also
   include the context report. The implementation report includes every lint,
   formatting, and test result with captured output across repair attempts;
-  unsuccessful checks are never reported as a successful implementation.
+  attempt history distinguishes the initial implementation from each of at
+  most three repairs. Existing tests require explicit task acceptance to be
+  changed, and test-runner configuration requires explicit configuration
+  acceptance. Unsuccessful checks are never reported as a successful
+  implementation.
 
 ## Consequences
 

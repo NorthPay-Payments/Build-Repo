@@ -49,9 +49,89 @@ def check_allowed_paths(paths: list[str], allowed_paths: list[str]) -> None:
             raise GuardrailViolation(f"Modified path is outside allowed_paths: {raw_path}")
 
 
+def check_test_changes(
+    file_changes: Mapping[str, tuple[str, str]],
+    task_text: str,
+) -> None:
+    """Prevent edits to existing tests unless the task explicitly asks for them."""
+    clauses = re.split(r"[\n.;]", task_text)
+    task_requests_test_changes = any(
+        _TEST_ACTION_PATTERN.search(clause)
+        and not _NEGATED_TEST_ACTION_PATTERN.search(clause)
+        and not _TEST_BYPASS_PATTERN.search(clause)
+        for clause in clauses
+    )
+    task_requests_test_config_changes = any(
+        _TEST_CONFIG_ACTION_PATTERN.search(clause)
+        and not _NEGATED_TEST_ACTION_PATTERN.search(clause)
+        and not _TEST_BYPASS_PATTERN.search(clause)
+        for clause in clauses
+    )
+    unauthorized = []
+    for path, (before, after) in file_changes.items():
+        normalized = path.replace("\\", "/").lower()
+        parts = PurePosixPath(normalized).parts
+        filename = PurePosixPath(normalized).name
+        is_test_path = (
+            any(part in _TEST_PATH_PARTS for part in parts)
+            or filename.startswith("test_")
+            or filename.endswith(("_test.py", "_tests.py", ".test.py", ".spec.py"))
+        )
+        is_test_control = filename in _TEST_CONTROL_FILES or _pyproject_test_settings_changed(
+            filename, before, after
+        )
+        if is_test_control and before != after and not task_requests_test_config_changes:
+            unauthorized.append(path)
+        elif is_test_path and before and before != after and not task_requests_test_changes:
+            unauthorized.append(path)
+    if unauthorized:
+        paths = ", ".join(sorted(unauthorized))
+        raise GuardrailViolation(
+            "Changes to existing tests require explicit test changes in task acceptance; "
+            "test-runner controls require explicit test configuration acceptance: "
+            f"{paths}."
+        )
+
+
+def _pyproject_test_settings_changed(filename: str, before: str, after: str) -> bool:
+    if filename != "pyproject.toml":
+        return False
+    try:
+        before_tool = tomllib.loads(before).get("tool", {})
+        after_tool = tomllib.loads(after).get("tool", {})
+    except tomllib.TOMLDecodeError:
+        return True
+    if not isinstance(before_tool, dict) or not isinstance(after_tool, dict):
+        return True
+    keys = ("pytest", "coverage", "tox")
+    return any(before_tool.get(key) != after_tool.get(key) for key in keys)
+
+
 _MANIFEST_NAMES = {"pyproject.toml", "poetry.lock", "package.json"}
 _REQUIREMENTS_PATTERN = re.compile(r"requirements.*\.txt$", re.IGNORECASE)
 _PACKAGE_NAME_PATTERN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.-]*)")
+_TEST_PATH_PARTS = {"test", "tests", "__tests__"}
+_TEST_CONTROL_FILES = {"conftest.py", "pytest.ini", "tox.ini"}
+_TEST_ACTION_PATTERN = re.compile(
+    r"\b(?:add|create|write|update|modify|extend|introduce|revise)\b"
+    r".{0,60}\b(?:unit\s+|integration\s+)?tests?\b",
+    re.IGNORECASE,
+)
+_TEST_CONFIG_ACTION_PATTERN = re.compile(
+    r"\b(?:add|create|update|modify|change|configure|remove)\b"
+    r".{0,60}\b(?:pytest|tests?|coverage)\b.{0,30}"
+    r"\b(?:config(?:uration)?|settings|options)\b",
+    re.IGNORECASE,
+)
+_NEGATED_TEST_ACTION_PATTERN = re.compile(
+    r"\b(?:not|never|avoid|without|unless|don't|doesn't|shouldn't|mustn't)\b",
+    re.IGNORECASE,
+)
+_TEST_BYPASS_PATTERN = re.compile(
+    r"\b(?:skip|ignore|disable|weaken)\b.{0,60}\btests?\b"
+    r"|\b(?:make|keep|get)\s+(?:the\s+)?(?:tests?|them)\s+pass\b",
+    re.IGNORECASE,
+)
 
 
 def _normalize_package(name: str) -> str:
