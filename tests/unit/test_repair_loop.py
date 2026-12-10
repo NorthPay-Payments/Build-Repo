@@ -9,6 +9,7 @@ from builder_agent.agent import BuilderAgent
 from builder_agent.approval import ApprovalContext
 from builder_agent.contracts import validate_task_envelope
 from builder_agent.llm_client import GenerationResponse, MockLLMClient
+from builder_agent.sandbox import LocalSandbox
 
 ROOT = Path(__file__).resolve().parents[2]
 TASK_TEMPLATE = json.loads((ROOT / "fixtures/mock_inputs/np-101-task.json").read_text())
@@ -52,6 +53,7 @@ def _repository(tmp_path: Path) -> Path:
         "    assert not validate_refund(101, 100)\n"
         "    assert validate_refund(100, 100)\n"
     )
+    (repo / ".gitignore").write_text("__pycache__/\n.pytest_cache/\n")
     _git(repo, "add", ".")
     _git(repo, "commit", "-m", "Add initial refund implementation")
     return repo
@@ -76,8 +78,16 @@ def _approval(
     )
 
 
-def test_agent_repairs_failing_tests_and_succeeds(tmp_path):
+def test_agent_repairs_failing_tests_and_succeeds(tmp_path, monkeypatch):
     repo = _repository(tmp_path)
+    commit_messages = []
+    original_commit = LocalSandbox.commit
+
+    def record_commit_message(sandbox, message):
+        commit_messages.append(message)
+        return original_commit(sandbox, message)
+
+    monkeypatch.setattr(LocalSandbox, "commit", record_commit_message)
     client = MockLLMClient(
         [
             GenerationResponse(patch="", tokens=2),
@@ -100,7 +110,36 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path):
     assert result.outputs.branch == _task()["inputs"]["repo_ref"]["branch"]
     assert result.outputs.commit is not None
     assert len(result.outputs.commit) >= 40
-    assert (repo / result.artifacts[0].uri).is_file()
+    assert commit_messages == [f"Implement {_task()['task_id']}: NP-101"]
+    assert "1 file(s) changed" in result.outputs.summary
+    patch_artifact = next(artifact for artifact in result.artifacts if artifact.type == "patch")
+    patch = (repo / patch_artifact.uri).read_text()
+    assert "+    return 0 < amount <= original_amount" in patch
+    bundle_artifact = next(
+        artifact for artifact in result.artifacts if artifact.type == "git_bundle"
+    )
+    bundle = subprocess.run(
+        ["git", "bundle", "list-heads", str(repo / bundle_artifact.uri)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert f"{result.outputs.commit} refs/heads/{result.outputs.branch}" in bundle.stdout
+    implementation_report_artifact = next(
+        artifact for artifact in result.artifacts if artifact.type == "implementation_report"
+    )
+    implementation_report = json.loads((repo / implementation_report_artifact.uri).read_text())
+    assert implementation_report["task_id"] == _task()["task_id"]
+    assert implementation_report["branch"] == result.outputs.branch
+    assert implementation_report["commit"] == result.outputs.commit
+    assert implementation_report["commit_message"] == commit_messages[0]
+    assert implementation_report["assumptions_requiring_review"] == result.outputs.assumptions
+    assert implementation_report["diff_summary"] == (
+        "1 file(s) changed, 1 insertion(s)(+), 1 deletion(s)(-)"
+    )
+    assert implementation_report["modified_files"] == [
+        {"path": "src/northpay/refunds.py", "insertions": 1, "deletions": 1}
+    ]
     check_report_artifact = next(
         artifact for artifact in result.artifacts if artifact.type == "check_report"
     )

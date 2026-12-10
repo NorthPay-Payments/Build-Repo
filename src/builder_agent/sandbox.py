@@ -284,3 +284,13 @@ class LocalSandbox:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(patch, encoding="utf-8")
         return target
+
+    def export_bundle(self, destination: str | Path) -> Path:
+        if self.worktree is None:
+            raise RuntimeError("Sandbox has not been initialized.")
+        self._verify_task_branch()
+        target = Path(destination)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        self._git("bundle", "create", str(target), self.branch)
+        self._git("bundle", "verify", str(target))
+        return target
