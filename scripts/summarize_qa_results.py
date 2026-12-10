@@ -54,7 +54,10 @@ def main():
         else None,
         "execution_rate_percent": round(100 * executed / len(cases), 2) if cases else None,
         "summed_test_seconds": round(sum(c["seconds"] for c in cases), 3),
-        "scope": "Mock-based acceptance and local Gemini-mode readiness, not live model quality",
+        "scope": (
+            "Builder acceptance test instances; inspect per-test skips and opt-in "
+            "live/NP-101 results. Not model quality or ticket-success rate."
+        ),
     }
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     with (out / "test-results.csv").open("w", newline="") as f:

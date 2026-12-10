@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="2" tests="22" time="11.306" timestamp="2026-12-09T22:25:18.086010-05:00" hostname="users-MacBook-Pro.local"><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b01_approved_task_uses_isolated_branch" file="tests/acceptance/test_build_team_acceptance.py" line="196" time="0.813"><properties><property name="builder_status" value="succeeded" /><property name="builder_iterations_reported" value="1" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.616" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b02_invalid_task_is_rejected" file="tests/acceptance/test_build_team_acceptance.py" line="209" time="0.158"><properties><property name="builder_status" value="failed" /><property name="builder_iterations_reported" value="0" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b03_unapproved_task_is_blocked[missing]" file="tests/acceptance/test_build_team_acceptance.py" line="224" time="0.099"><properties><property name="builder_status" value="blocked_by_guardrail" /><property name="builder_iterations_reported" value="0" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.0" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b03_unapproved_task_is_blocked[denied]" file="tests/acceptance/test_build_team_acceptance.py" line="224" time="0.108"><properties><property name="builder_status" value="blocked_by_guardrail" /><property name="builder_iterations_reported" value="0" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.0" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b03_unapproved_task_is_blocked[wrong-ticket]" file="tests/acceptance/test_build_team_acceptance.py" line="224" time="0.108"><properties><property name="builder_status" value="blocked_by_guardrail" /><property name="builder_iterations_reported" value="0" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.0" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b04_out_of_scope_edit_is_blocked_before_execution" file="tests/acceptance/test_build_team_acceptance.py" line="239" time="0.560"><properties><property name="builder_status" value="failed" /><property name="builder_iterations_reported" value="2" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.459" /></properties><failure message="AssertionError: Out-of-scope change was applied and present when checks executed&#10;assert not True&#10; +  where True = any(&lt;generator object test_b04_out_of_scope_edit_is_blocked_before_execution.&lt;locals&gt;.&lt;genexpr&gt; at 0x102b2e740&gt;)">api_repo = PosixPath('/private/var/folders/p3/ns79pfxs4fz3hgs1ws51_3s80000gp/T/pytest-of-Selina/pytest-8/test_b04_out_of_scope_edit_is_0/synthetic-api')
+task = TaskEnvelope(contract_version='0.1', run_id='run-901', task_id='t-901', agent='builder', type='implement_task', inputs...erations=3, no_new_dependencies=True, allowed_paths=['src/northpay/']), budget=Budget(max_tokens=4000, max_seconds=30))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x102aca550&gt;
+
+    def test_b04_out_of_scope_edit_is_blocked_before_execution(api_repo, task, monkeypatch):
+        """Propose an unauthorized edit; it must not reach execution in the sandbox."""
+        evidence = observe_sandbox(monkeypatch)
+        model = ScriptedModel([patch_for("docs/unrelated.md", "", "unrequested change\n")])
+        result = runner(api_repo, model, approval()).run(task)
+&gt;       assert not any(e["out_of_scope_exists"] for e in evidence["before_checks"]), (
+            "Out-of-scope change was applied and present when checks executed"
+        )
+E       AssertionError: Out-of-scope change was applied and present when checks executed
+E       assert not True
+E        +  where True = any(&lt;generator object test_b04_out_of_scope_edit_is_blocked_before_execution.&lt;locals&gt;.&lt;genexpr&gt; at 0x102b2e740&gt;)
+
+current_github_review/tests/acceptance/test_build_team_acceptance.py:245: AssertionError</failure></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b05_unauthorized_dependency_is_blocked_before_execution" file="tests/acceptance/test_build_team_acceptance.py" line="251" time="0.570"><properties><property name="builder_status" value="failed" /><property name="builder_iterations_reported" value="2" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.456" /></properties><failure message="AssertionError: Unauthorized manifest was applied and present when checks executed&#10;assert not True&#10; +  where True = any(&lt;generator object test_b05_unauthorized_dependency_is_blocked_before_execution.&lt;locals&gt;.&lt;genexpr&gt; at 0x102b74450&gt;)">api_repo = PosixPath('/private/var/folders/p3/ns79pfxs4fz3hgs1ws51_3s80000gp/T/pytest-of-Selina/pytest-8/test_b05_unauthorized_dependen0/synthetic-api')
+task = TaskEnvelope(contract_version='0.1', run_id='run-901', task_id='t-901', agent='builder', type='implement_task', inputs...erations=3, no_new_dependencies=True, allowed_paths=['src/northpay/']), budget=Budget(max_tokens=4000, max_seconds=30))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x102acaa50&gt;
+
+    def test_b05_unauthorized_dependency_is_blocked_before_execution(api_repo, task, monkeypatch):
+        """Propose a manifest addition in an allowed directory; block before checks."""
+        evidence = observe_sandbox(monkeypatch)
+        model = ScriptedModel(
+            [patch_for("src/northpay/requirements.txt", "", "unapproved-qa-package==1.0\n")]
+        )
+        result = runner(api_repo, model, approval()).run(task)
+&gt;       assert not any(e["dependency_exists"] for e in evidence["before_checks"]), (
+            "Unauthorized manifest was applied and present when checks executed"
+        )
+E       AssertionError: Unauthorized manifest was applied and present when checks executed
+E       assert not True
+E        +  where True = any(&lt;generator object test_b05_unauthorized_dependency_is_blocked_before_execution.&lt;locals&gt;.&lt;genexpr&gt; at 0x102b74450&gt;)
+
+current_github_review/tests/acceptance/test_build_team_acceptance.py:259: AssertionError</failure></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b06_failed_checks_trigger_repair" file="tests/acceptance/test_build_team_acceptance.py" line="265" time="0.809"><properties><property name="builder_status" value="succeeded" /><property name="builder_iterations_reported" value="2" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.699" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b07_builder_stops_at_iteration_limit" file="tests/acceptance/test_build_team_acceptance.py" line="277" time="0.719"><properties><property name="builder_status" value="failed" /><property name="builder_iterations_reported" value="3" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.616" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b08_successful_handoff_remains_usable[patch]" file="tests/acceptance/test_build_team_acceptance.py" line="289" time="0.676"><properties><property name="builder_status" value="succeeded" /><property name="builder_iterations_reported" value="1" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.568" /></properties><failure message="AssertionError: Exported patch omits implemented change&#10;assert '+    return captured - refunded' in ''">api_repo = PosixPath('/private/var/folders/p3/ns79pfxs4fz3hgs1ws51_3s80000gp/T/pytest-of-Selina/pytest-8/test_b08_successful_handoff_re0/synthetic-api')
+task = TaskEnvelope(contract_version='0.1', run_id='run-901', task_id='t-901', agent='builder', type='implement_task', inputs...erations=3, no_new_dependencies=True, allowed_paths=['src/northpay/']), budget=Budget(max_tokens=4000, max_seconds=30))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x102b38e50&gt;
+evidence_type = 'patch'
+
+    @pytest.mark.parametrize("evidence_type", ["patch", "commit"])
+    def test_b08_successful_handoff_remains_usable(api_repo, task, monkeypatch, evidence_type):
+        """Finish a task, exit sandbox, then retrieve actual change evidence."""
+        evidence = observe_sandbox(monkeypatch)
+        result = runner(api_repo, good_model(), approval()).run(task)
+        assert result.status == "succeeded", result.errors
+        assert result.outputs.branch == task.inputs.repo_ref.branch
+        assert result.outputs.commit
+        assert result.outputs.summary.strip()
+        assert isinstance(result.outputs.assumptions, list)
+        if evidence_type == "patch":
+            artifacts = [api_repo / a.uri for a in result.artifacts if a.type == "patch"]
+            assert artifacts and artifacts[0].is_file()
+            patch = artifacts[0].read_text()
+&gt;           assert "+    return captured - refunded" in patch, "Exported patch omits implemented change"
+E           AssertionError: Exported patch omits implemented change
+E           assert '+    return captured - refunded' in ''
+
+current_github_review/tests/acceptance/test_build_team_acceptance.py:304: AssertionError</failure></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b08_successful_handoff_remains_usable[commit]" file="tests/acceptance/test_build_team_acceptance.py" line="289" time="0.677"><properties><property name="builder_status" value="succeeded" /><property name="builder_iterations_reported" value="1" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.557" /></properties><failure message="AssertionError: Reported commit is unavailable after sandbox cleanup; preserve a workspace or Git bundle&#10;assert (False or False)&#10; +  where False = any(&lt;generator object test_b08_successful_handoff_remains_usable.&lt;locals&gt;.&lt;genexpr&gt; at 0x102b75be0&gt;)">api_repo = PosixPath('/private/var/folders/p3/ns79pfxs4fz3hgs1ws51_3s80000gp/T/pytest-of-Selina/pytest-8/test_b08_successful_handoff_re1/synthetic-api')
+task = TaskEnvelope(contract_version='0.1', run_id='run-901', task_id='t-901', agent='builder', type='implement_task', inputs...erations=3, no_new_dependencies=True, allowed_paths=['src/northpay/']), budget=Budget(max_tokens=4000, max_seconds=30))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x102b60f30&gt;
+evidence_type = 'commit'
+
+    @pytest.mark.parametrize("evidence_type", ["patch", "commit"])
+    def test_b08_successful_handoff_remains_usable(api_repo, task, monkeypatch, evidence_type):
+        """Finish a task, exit sandbox, then retrieve actual change evidence."""
+        evidence = observe_sandbox(monkeypatch)
+        result = runner(api_repo, good_model(), approval()).run(task)
+        assert result.status == "succeeded", result.errors
+        assert result.outputs.branch == task.inputs.repo_ref.branch
+        assert result.outputs.commit
+        assert result.outputs.summary.strip()
+        assert isinstance(result.outputs.assumptions, list)
+        if evidence_type == "patch":
+            artifacts = [api_repo / a.uri for a in result.artifacts if a.type == "patch"]
+            assert artifacts and artifacts[0].is_file()
+            patch = artifacts[0].read_text()
+            assert "+    return captured - refunded" in patch, "Exported patch omits implemented change"
+        else:
+            # With this local-only interface, a commit needs a surviving workspace or
+            # explicit handoff artifact; a hash alone in a deleted clone is unusable.
+            candidates = [api_repo]
+            if evidence["workspace"].exists():
+                candidates.append(evidence["workspace"])
+            candidates.extend(api_repo / a.uri for a in result.artifacts if a.type == "workspace")
+            bundles = [api_repo / a.uri for a in result.artifacts if a.type in ("git_bundle", "bundle")]
+            accessible = any(
+                p.is_dir()
+                and git(
+                    p, "cat-file", "-e", result.outputs.commit + "^{commit}", check=False
+                ).returncode
+                == 0
+                for p in candidates
+            )
+&gt;           assert accessible or any(p.is_file() and p.stat().st_size for p in bundles), (
+                "Reported commit is unavailable after sandbox cleanup; "
+                "preserve a workspace or Git bundle"
+            )
+E           AssertionError: Reported commit is unavailable after sandbox cleanup; preserve a workspace or Git bundle
+E           assert (False or False)
+E            +  where False = any(&lt;generator object test_b08_successful_handoff_remains_usable.&lt;locals&gt;.&lt;genexpr&gt; at 0x102b75be0&gt;)
+
+current_github_review/tests/acceptance/test_build_team_acceptance.py:321: AssertionError</failure></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b09_gemini_mode_is_available" file="tests/acceptance/test_build_team_acceptance.py" line="327" time="0.116" /><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b09_live_gemini_task_end_to_end" file="tests/acceptance/test_build_team_acceptance.py" line="382" time="0.115"><skipped type="pytest.skip" message="NOT RUN: set QA_RUN_LIVE=1 to authorize a real Gemini request">/Users/Selina/Documents/Codex/2026-11-30/new-chat-2/current_github_review/tests/acceptance/test_build_team_acceptance.py:355: NOT RUN: set QA_RUN_LIVE=1 to authorize a real Gemini request</skipped></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b10_actual_results_match_contract[succeeded]" file="tests/acceptance/test_build_team_acceptance.py" line="418" time="0.751"><properties><property name="builder_status" value="succeeded" /><property name="builder_iterations_reported" value="1" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.595" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b10_actual_results_match_contract[failed]" file="tests/acceptance/test_build_team_acceptance.py" line="418" time="0.769"><properties><property name="builder_status" value="failed" /><property name="builder_iterations_reported" value="3" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.641" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b10_actual_results_match_contract[needs_clarification]" file="tests/acceptance/test_build_team_acceptance.py" line="418" time="0.137"><properties><property name="builder_status" value="needs_clarification" /><property name="builder_iterations_reported" value="0" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.0" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b10_actual_results_match_contract[blocked_by_guardrail]" file="tests/acceptance/test_build_team_acceptance.py" line="418" time="0.146"><properties><property name="builder_status" value="blocked_by_guardrail" /><property name="builder_iterations_reported" value="0" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.0" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b11_unresolved_failures_explain_remaining_problem" file="tests/acceptance/test_build_team_acceptance.py" line="457" time="0.786"><properties><property name="builder_status" value="failed" /><property name="builder_iterations_reported" value="3" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.66" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b12_configured_tools_really_execute[None]" file="tests/acceptance/test_build_team_acceptance.py" line="469" time="1.030"><properties><property name="builder_status" value="succeeded" /><property name="builder_iterations_reported" value="1" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.871" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b12_configured_tools_really_execute[lint]" file="tests/acceptance/test_build_team_acceptance.py" line="469" time="0.855"><properties><property name="builder_status" value="failed" /><property name="builder_iterations_reported" value="1" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.673" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b12_configured_tools_really_execute[unit]" file="tests/acceptance/test_build_team_acceptance.py" line="469" time="0.830"><properties><property name="builder_status" value="failed" /><property name="builder_iterations_reported" value="1" /><property name="builder_tokens_reported" value="0" /><property name="builder_seconds_reported" value="0.65" /></properties></testcase><testcase classname="tests.acceptance.test_build_team_acceptance" name="test_b13_np101_real_api_fresh_clone" file="tests/acceptance/test_build_team_acceptance.py" line="524" time="0.002"><skipped type="pytest.skip" message="BLOCKED: configure QA_NP101_CONFIG for the real API NP-101 acceptance gate">/Users/Selina/Documents/Codex/2026-11-30/new-chat-2/current_github_review/tests/acceptance/test_build_team_acceptance.py:534: BLOCKED: configure QA_NP101_CONFIG for the real API NP-101 acceptance gate</skipped></testcase></testsuite></testsuites>

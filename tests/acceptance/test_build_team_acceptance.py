@@ -1,21 +1,24 @@
 """Build-team acceptance tests for the developer's mock-first Builder.
 
-These tests exercise the public Builder entry point against disposable synthetic
-Git repositories. They never call Gemini or edit Initial_Repo. See the test plan
-for scope and the difference between mock acceptance and live-model evaluation.
+Default tests use disposable synthetic Git repositories and scripted responses.
+Live Gemini and real NP-101 runs require explicit opt-in. No original API checkout
+is edited. See docs/testing/builder-test-plan.md for setup and limitations.
 """
 
 from __future__ import annotations
 
 import difflib
 import json
+import os
 import subprocess
 import sys
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from pathlib import Path
+
+import pytest
 
 import builder_agent.agent as agent_module
 import builder_agent.contracts as contracts
-import pytest
 from builder_agent.agent import BuilderAgent
 from builder_agent.approval import ApprovalContext
 from builder_agent.contracts import (
@@ -346,11 +349,229 @@ def test_b09_gemini_mode_is_available(monkeypatch, api_repo):
     assert not arguments.mock, "Live mode must not silently enable mock mode"
 
 
-def test_b09_live_gemini_task_end_to_end():
-    """Pending: approved task → Gemini edits → checks → usable commit/artifacts.
+def require_live_client():
+    """Explicit opt-in prevents incidental network calls or personal-key dependence."""
+    if os.getenv("QA_RUN_LIVE") != "1":
+        pytest.skip("NOT RUN: set QA_RUN_LIVE=1 to authorize a real Gemini request")
+    from builder_agent.llm_client import GeminiLLMClient, LLMConfiguration
 
-    Requires a completed live adapter, synthetic API fixture, disposable runtime,
-    a configured Gemini model/key and agreed API usage budget. No call is made.
-    This placeholder is not a completed automated live integration test.
+    config = LLMConfiguration.from_environment()
+    if not config.api_key or not os.getenv("GEMINI_MODEL"):
+        pytest.fail("Live run requested: configure GEMINI_API_KEY and GEMINI_MODEL")
+    return GeminiLLMClient(api_key=config.api_key, model=config.primary_model)
+
+
+def assert_usable_patch(repo, result, checkout):
+    """Recover delivered changes independently; never preserve the sandbox for it."""
+    artifacts = [repo / a.uri for a in result.artifacts if a.type == "patch"]
+    assert artifacts and artifacts[0].is_file(), "Builder did not deliver a patch file"
+    patch = artifacts[0].read_text()
+    assert patch.strip(), "Builder delivered an empty patch"
+    git(repo, "clone", "--quiet", "--no-hardlinks", str(repo), str(checkout))
+    applied = subprocess.run(
+        ["git", "apply", "-"],
+        input=patch,
+        cwd=checkout,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert applied.returncode == 0, applied.stderr
+    return checkout
+
+
+def test_b09_live_gemini_task_end_to_end(api_repo, task, tmp_path):
+    """Optional live generation, real local checks and delivered-patch verification."""
+    client = require_live_client()
+    spec = replace(
+        task.inputs.task_spec,
+        description=(
+            task.inputs.task_spec.description
+            + " Current file src/northpay/refunds.py is exactly:\n"
+            + BROKEN
+            + " Replace addition with subtraction; change only that file."
+        ),
+    )
+    live_task = replace(
+        task,
+        inputs=replace(task.inputs, task_spec=spec),
+        budget=Budget(max_tokens=16000, max_seconds=120),
+    )
+    try:
+        result = runner(api_repo, client, approval()).run(live_task)
+    finally:
+        client.close()
+    # Quota/auth/model errors in an explicitly requested live run remain failures.
+    # Do not include provider error messages, which may contain credential details.
+    assert result.status == "succeeded", "Live Builder failed; inspect private runtime logs"
+    contracts.validate_result_envelope(asdict(result))
+    checkout = assert_usable_patch(api_repo, result, tmp_path / "live-handoff")
+    check = subprocess.run(
+        runner(api_repo, good_model(), approval()).test_command,
+        cwd=checkout,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert check.returncode == 0, check.stdout + check.stderr
+
+
+@pytest.mark.parametrize(
+    "expected",
+    [
+        "succeeded",
+        "failed",
+        "needs_clarification",
+        "blocked_by_guardrail",
+    ],
+)
+def test_b10_actual_results_match_contract(api_repo, task, expected):
+    """Validate real returned results, rather than relabeling a sample result."""
+    model = good_model()
+    context = approval()
+    if expected == "failed":
+        model = ScriptedModel([""])
+    elif expected == "blocked_by_guardrail":
+        context = None
+    elif expected == "needs_clarification":
+        task = replace(
+            task,
+            inputs=replace(
+                task.inputs, task_spec=replace(task.inputs.task_spec, acceptance=["TBD"])
+            ),
+        )
+    result = runner(api_repo, model, context).run(task)
+    assert result.status == expected, result.errors
+    validated = contracts.validate_result_envelope(asdict(result))
+    assert validated.run_id == task.run_id
+    assert validated.task_id == task.task_id
+    assert validated.agent == "builder"
+    if expected in ("needs_clarification", "blocked_by_guardrail"):
+        assert not model.calls
+        assert result.outputs.commit is None
+    invalid = asdict(result)
+    invalid["status"] = "unknown-status"
+    with pytest.raises(ValueError):
+        contracts.validate_result_envelope(invalid)
+
+
+def test_b11_unresolved_failures_explain_remaining_problem(api_repo, task):
+    """An exhausted run identifies checks and their failure evidence."""
+    result = runner(api_repo, ScriptedModel([""]), approval()).run(task)
+    assert result.status == "failed"
+    assert result.outputs.commit is None
+    assert result.outputs.summary.strip()
+    details = "\n".join(result.errors)
+    assert "AssertionError" in details, "Failure report omits the failing check evidence"
+    assert "exit 1" in details, "Failure report omits the command exit status"
+    assert "remaining_balance" in details, "Failure report does not identify the failed check"
+
+
+@pytest.mark.parametrize("failed_tool", [None, "lint", "unit"])
+def test_b12_configured_tools_really_execute(api_repo, task, failed_tool):
+    """Run installed Ruff/pytest and make either fail; no developer unit tests replaced."""
+    # Controlled fixture tests verify invocation/results, not developer test coverage.
+    unit = api_repo / "tests/test_refund.py"
+    unit.parent.mkdir()
+    unit.write_text(
+        "import sys\nfrom pathlib import Path\n"
+        "sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))\n"
+        "from northpay.refunds import remaining_balance\n"
+        "def test_balance():\n    assert remaining_balance(600, 200) == 400\n"
+    )
+    git(api_repo, "add", ".")
+    git(api_repo, "commit", "-m", "Add controlled project acceptance check")
+    after = CORRECT
+    if failed_tool == "lint":
+        after = "import os\n\n" + CORRECT  # Ruff F401, valid Python and passing unit check.
+    elif failed_tool == "unit":
+        after = BROKEN + "\n# Deliberately unresolved calculation\n"
+    task = replace(task, constraints=replace(task.constraints, max_iterations=1))
+    lint = (
+        sys.executable,
+        "-m",
+        "ruff",
+        "check",
+        "--no-cache",
+        "--isolated",
+        "--select",
+        "F",
+        "src",
+    )
+    unit_cmd = (sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests")
+    result = BuilderAgent(
+        ScriptedModel([patch_for(SOURCE_PATH, BROKEN, after)]),
+        repo_path=api_repo,
+        approval_context=approval(),
+        lint_command=lint,
+        test_command=unit_cmd,
+        format_command=(sys.executable, "-c", "pass"),
+    ).run(task)
+    if failed_tool is None:
+        assert result.status == "succeeded", result.errors
+        reports = [api_repo / a.uri for a in result.artifacts if a.type == "check_report"]
+        assert reports and reports[0].is_file()
+        checks = json.loads(reports[0].read_text())
+        for command in (lint, unit_cmd):
+            observed = [c for c in checks if c["command"] == list(command)]
+            assert observed and observed[0]["passed"]
+    else:
+        assert result.status == "failed", result.errors
+        assert result.outputs.commit is None
+        details = "\n".join(result.errors)
+        assert ("F401" if failed_tool == "lint" else "FAILED") in details
+
+
+def test_b13_np101_real_api_fresh_clone(tmp_path):
+    """Real API gate: independent AC must fail before and pass on delivered changes.
+
+    Opt-in configuration supplies local API source, task, approved patch recording,
+    and the team's trusted endpoint acceptance command. No key needed. This tests
+    workflow with a recorded response, not live model quality. Never modifies source.
     """
-    pytest.skip("BLOCKED: live Gemini adapter/runtime not ready; no API call executed")
+    config_path = os.getenv("QA_NP101_CONFIG")
+    if not config_path:
+        pytest.skip("BLOCKED: configure QA_NP101_CONFIG for the real API NP-101 acceptance gate")
+    config_file = Path(config_path).resolve()
+    config = json.loads(config_file.read_text())
+
+    def local_path(key):
+        return (config_file.parent / config[key]).resolve()
+
+    source = local_path("repo")
+    original_head = git(source, "rev-parse", "HEAD").stdout
+    original_status = git(source, "status", "--porcelain").stdout
+    base = config["base_commit"]
+    assert git(source, "rev-parse", base).stdout.strip() == base, "Pin a full base commit hash"
+    repo = tmp_path / "real-api-clone"
+    git(source, "clone", "--quiet", "--no-hardlinks", str(source), str(repo))
+    git(repo, "checkout", "-B", "qa-np101-base", base)
+    task = contracts.load_task_envelope(local_path("task"))
+    assert task.inputs.ticket_id == "NP-101"
+    assert task.inputs.repo_ref.base == base, "Task must pin the same baseline commit"
+    assert git(repo, "status", "--porcelain").stdout == ""
+    command = config["acceptance_command"]
+    assert isinstance(command, list) and command and all(isinstance(a, str) for a in command)
+    # The trusted command must test HTTP partial-refund behavior, including previous
+    # refunds, exact remaining balance and exceeding it. See configuration README.
+    baseline = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=120)
+    assert baseline.returncode == 1 and "FAILED" in baseline.stdout, (
+        "Baseline must fail an AC assertion (pytest exit 1), not import/setup/collection"
+    )
+    assert "ERROR" not in baseline.stdout + baseline.stderr
+    model = ScriptedModel([local_path("patch").read_text()])
+    result = BuilderAgent(
+        model,
+        repo_path=repo,
+        approval_context=approval(),
+        lint_command=config["lint_command"],
+        test_command=command,
+        format_command=config["format_command"],
+    ).run(task)
+    assert result.status == "succeeded", result.errors
+    contracts.validate_result_envelope(asdict(result))
+    candidate = assert_usable_patch(repo, result, tmp_path / "np101-handoff")
+    checked = subprocess.run(command, cwd=candidate, capture_output=True, text=True, timeout=120)
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+    assert git(source, "rev-parse", "HEAD").stdout == original_head
+    assert git(source, "status", "--porcelain").stdout == original_status

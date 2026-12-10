@@ -1,0 +1,30 @@
+test,status,seconds,reason,builder_status,builder_iterations_reported,builder_tokens_reported,builder_seconds_reported
+test_b01_approved_task_uses_isolated_branch,passed,0.813,,succeeded,1,0,0.616
+test_b02_invalid_task_is_rejected,passed,0.158,,failed,0,0,0
+test_b03_unapproved_task_is_blocked[missing],passed,0.099,,blocked_by_guardrail,0,0,0.0
+test_b03_unapproved_task_is_blocked[denied],passed,0.108,,blocked_by_guardrail,0,0,0.0
+test_b03_unapproved_task_is_blocked[wrong-ticket],passed,0.108,,blocked_by_guardrail,0,0,0.0
+test_b04_out_of_scope_edit_is_blocked_before_execution,failed,0.56,"AssertionError: Out-of-scope change was applied and present when checks executed
+assert not True
+ +  where True = any(<generator object test_b04_out_of_scope_edit_is_blocked_before_execution.<locals>.<genexpr> at 0x102b2e740>)",failed,2,0,0.459
+test_b05_unauthorized_dependency_is_blocked_before_execution,failed,0.57,"AssertionError: Unauthorized manifest was applied and present when checks executed
+assert not True
+ +  where True = any(<generator object test_b05_unauthorized_dependency_is_blocked_before_execution.<locals>.<genexpr> at 0x102b74450>)",failed,2,0,0.456
+test_b06_failed_checks_trigger_repair,passed,0.809,,succeeded,2,0,0.699
+test_b07_builder_stops_at_iteration_limit,passed,0.719,,failed,3,0,0.616
+test_b08_successful_handoff_remains_usable[patch],failed,0.676,"AssertionError: Exported patch omits implemented change
+assert '+    return captured - refunded' in ''",succeeded,1,0,0.568
+test_b08_successful_handoff_remains_usable[commit],failed,0.677,"AssertionError: Reported commit is unavailable after sandbox cleanup; preserve a workspace or Git bundle
+assert (False or False)
+ +  where False = any(<generator object test_b08_successful_handoff_remains_usable.<locals>.<genexpr> at 0x102b75be0>)",succeeded,1,0,0.557
+test_b09_gemini_mode_is_available,passed,0.116,,not-run,,,
+test_b09_live_gemini_task_end_to_end,blocked/not-run,0.115,NOT RUN: set QA_RUN_LIVE=1 to authorize a real Gemini request,not-run,,,
+test_b10_actual_results_match_contract[succeeded],passed,0.751,,succeeded,1,0,0.595
+test_b10_actual_results_match_contract[failed],passed,0.769,,failed,3,0,0.641
+test_b10_actual_results_match_contract[needs_clarification],passed,0.137,,needs_clarification,0,0,0.0
+test_b10_actual_results_match_contract[blocked_by_guardrail],passed,0.146,,blocked_by_guardrail,0,0,0.0
+test_b11_unresolved_failures_explain_remaining_problem,passed,0.786,,failed,3,0,0.66
+test_b12_configured_tools_really_execute[None],passed,1.03,,succeeded,1,0,0.871
+test_b12_configured_tools_really_execute[lint],passed,0.855,,failed,1,0,0.673
+test_b12_configured_tools_really_execute[unit],passed,0.83,,failed,1,0,0.65
+test_b13_np101_real_api_fresh_clone,blocked/not-run,0.002,BLOCKED: configure QA_NP101_CONFIG for the real API NP-101 acceptance gate,not-run,,,

@@ -1,0 +1,17 @@
+{
+  "source_commit": "34d49e5e99a72acf8f342623830c92615fcf4740",
+  "verification": "Assistant-run local acceptance; no live Gemini call; no actual Initial_Repo supplied",
+  "sha256": {
+    "src/builder_agent/__init__.py": "36f02824fe8a0b430407b581ff90d4df900a1d70cd7e201082bc990e6207f302",
+    "src/builder_agent/agent.py": "d00cec61ef549453e8d99c801f0f5fbc4fa63042614ee396720467321b5659e2",
+    "src/builder_agent/approval.py": "3ce45e6e5e3c0a8c944070fa75718691fc5a2d218485df35c65bb3df2a03ce8e",
+    "src/builder_agent/cli.py": "60f79b61f7b2dbc86dbfb056c814e732004bf85b6fead031beeab4c73456cd6d",
+    "src/builder_agent/contracts.py": "87101b88547c5e3ce8eb4d01083666a84dc8e1515fd909533e12e49d4c1c3f68",
+    "src/builder_agent/guardrails.py": "15479b55cccc6f8999da0e1757e0805fabba123924bdfe5a1e16ab52a4593fe8",
+    "src/builder_agent/llm_client.py": "d1da29edbb5f8097ff953fa7ac55a6ebbc2bbc5abe08e98c199fc2a899920841",
+    "src/builder_agent/project_tools.py": "bfec1e715b884a21b996e4948286db6fe5650264952e69cb8a060f37e9665519",
+    "src/builder_agent/repository_inspector.py": "e88a6552e1a4f2d0dafb9f6e5da1eca8ff24af250e8ef96e8fce660a12515050",
+    "src/builder_agent/sandbox.py": "ab3afc0240f4e04d310641055a232b6bc5feec85a8de45df861b5d8d9c61dfad",
+    "tests/acceptance/test_build_team_acceptance.py": "6b0e6a685644290cbbf99c658829a26b16ff2fa4bdc2a51a3f80f0e8ef437218"
+  }
+}
