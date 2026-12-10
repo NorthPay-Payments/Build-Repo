@@ -19,6 +19,8 @@ dataclasses. Future contract changes should be adapted there rather than
 spread through agent logic.
 
 The agent defaults to a deterministic mock LLM client and a local Git sandbox.
+An opt-in Gemini Developer API adapter is available for live runs; credentials
+are supplied through the environment and CI continues to use the mock client.
 Branch, path, dependency, secret, and budget policies are deterministic checks;
 they run before a result is committed to the sandbox branch. CI enforces mock
 mode and runs the same contract, unit, lint, formatting, and secret checks.
@@ -29,4 +31,4 @@ mode and runs the same contract, unit, lint, formatting, and secret checks.
   contract is finalized.
 - Tests and CI make no model or network calls.
 - Guardrail decisions are inspectable and independently testable.
-- Live model integration and broader contract compatibility remain future work.
+- Other live-model providers and broader contract compatibility remain future work.
