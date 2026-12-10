@@ -13,9 +13,10 @@ import subprocess
 import sys
 from dataclasses import asdict
 
+import pytest
+
 import builder_agent.agent as agent_module
 import builder_agent.contracts as contracts
-import pytest
 from builder_agent.agent import BuilderAgent
 from builder_agent.approval import ApprovalContext
 from builder_agent.contracts import (

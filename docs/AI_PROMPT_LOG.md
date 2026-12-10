@@ -147,3 +147,11 @@ were reviewed directly.
   `budget.max_seconds: 120.5` despite the integer schema; two tests expect the
   stale “Invalid task envelope” wording. The skipped Gemini acceptance test
   makes no live API request.
+- Check-outcome reporting: `.venv/bin/pytest -q
+  tests/unit/test_repair_loop.py tests/unit/test_sandbox.py
+  tests/unit/test_llm_client.py -k 'not rejects_incomplete_task'` — **23
+  passed, 2 deselected**. Acceptance repair-history tests: **19 passed,
+  1 skipped, 4 deselected**. Ruff lint/format and `git diff --check` passed.
+- Final full suite: **76 passed, 5 failed, 1 skipped**. The five failures are
+  the two out-of-scope/dependency-before-check acceptance cases, one
+  non-integer timeout fixture, and two stale validation-message assertions.
