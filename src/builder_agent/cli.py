@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
 from builder_agent.agent import BuilderAgent
 from builder_agent.approval import load_approval_context
 from builder_agent.contracts import load_task_envelope, serialize_result
-from builder_agent.llm_client import LLMConfiguration, MockLLMClient
+from builder_agent.llm_client import (
+    GeminiLLMClient,
+    LLMClient,
+    LLMConfiguration,
+    MockLLMClient,
+)
 
 
 def _arguments(argv: list[str] | None = None) -> argparse.Namespace:
@@ -24,11 +28,23 @@ def _arguments(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--mock", action="store_true", help="Use the deterministic mock client.")
     parser.add_argument("--out", help="Write the result envelope to this path instead of stdout.")
-    arguments = parser.parse_args(argv)
-    if not arguments.mock and LLMConfiguration.from_environment().mode != "mock":
-        parser.error("Live model clients are not configured; use --mock or LLM_MODE=mock.")
-    os.environ.setdefault("LLM_MODE", "mock")
-    return arguments
+    return parser.parse_args(argv)
+
+
+def _create_llm_client(
+    mock: bool,
+    configuration: LLMConfiguration,
+) -> LLMClient:
+    if mock or configuration.mode == "mock":
+        return MockLLMClient()
+    if configuration.mode != "gemini":
+        raise ValueError(f"Unsupported LLM_MODE {configuration.mode!r}; choose 'mock' or 'gemini'.")
+    if not configuration.api_key:
+        raise ValueError("LLM_MODE=gemini requires GEMINI_API_KEY to be set.")
+    return GeminiLLMClient(
+        api_key=configuration.api_key,
+        model=configuration.primary_model,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -40,12 +56,25 @@ def main(argv: list[str] | None = None) -> int:
         print(str(error), file=sys.stderr)
         return 2
 
+    try:
+        llm_client = _create_llm_client(
+            arguments.mock,
+            LLMConfiguration.from_environment(),
+        )
+    except (RuntimeError, ValueError) as error:
+        print(str(error), file=sys.stderr)
+        return 2
+
     agent = BuilderAgent(
-        MockLLMClient(),
+        llm_client,
         repo_path=arguments.repo,
         approval_context=approval_context,
     )
-    result = agent.run(task)
+    try:
+        result = agent.run(task)
+    finally:
+        if isinstance(llm_client, GeminiLLMClient):
+            llm_client.close()
     serialized = serialize_result(result)
     if arguments.out:
         output_path = Path(arguments.out)
