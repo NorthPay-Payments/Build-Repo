@@ -185,7 +185,13 @@ class GeminiLLMClient:
             "- Each path must be repository-relative and within constraints.allowed_paths.\n"
             '- Use "action": "write" with the complete, untruncated final file content to '
             'create or update a file, or "action": "delete" with "content": null to '
-            "remove a file.\n\n"
+            "remove a file.\n"
+            "- Only include files that actually need to be created, modified, or deleted; "
+            "do not return unchanged existing files.\n"
+            "- Leave existing test files (such as tests/test_api.py) completely untouched "
+            "unless the task acceptance criteria explicitly require editing them; place any "
+            "new unit tests in a new dedicated test file under tests/ within "
+            "constraints.allowed_paths (for example, tests/test_refunds.py).\n\n"
             f"Task and latest check output:\n{json.dumps(request, indent=2, sort_keys=True)}"
         )
         check_secrets(contents)
