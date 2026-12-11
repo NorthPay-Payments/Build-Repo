@@ -1,15 +1,28 @@
-# Verified local results after QA/CI fixes
+# Builder QA results
 
-Full suite: **158 passed, 0 failed, 2 skipped**, 160 instances. Acceptance subset: **20 passed, 0 failed, 2 skipped**, 22 instances. Contract: 14 passed. Integration: 3 passed. Unit: 121 passed.
+Tested merged main: **84b571db2debd4259d43f33308b2251c80f1cb4b**. This summary separates local regression, a live synthetic task and GitHub CI. It does not claim full golden-ticket acceptance.
 
-Ruff lint and formatting checks pass. The four changed production Python modules are formatting-only; AST comparison against the base revision confirmed unchanged structure. Test/fixture wiring is corrected, and the expanded acceptance checks are restored while retaining the current baseline-history and exact repair-count assertions.
+| Run | Passed | Failed/errors | Skipped | Evidence |
+| --- | --- | --- | --- | --- |
+| Full default regression after merge | 158 | 0 | 2 | qa-results/all-tests.xml; full-suite/ |
+| Acceptance subset of that same regression | 20 | 0 | 2 | qa-results/acceptance.xml; metrics.json; test-results.csv |
+| Selina's pre-merge live Gemini synthetic task | 1 | 0 | 0 | qa-results/live-gemini.xml; live/ |
+| GitHub CI on merged main | test and secret-scan jobs succeeded | 0 failed jobs | — | qa-results/github-ci.json |
 
-The valid zero-repair fixture uses an integer max_seconds=120. There is no separate decimal negative fixture/test in this update, as requested. Existing unrelated negative validation tests remain.
+The full suite includes 121 developer unit, 14 contract, 3 synthetic integration and 22 acceptance instances. The acceptance subset is not an additional 22 executions. Default full-suite execution rate is 98.75%; default acceptance execution rate is 90.91%; both have 100% pass rate among executed cases. Skips are never passes.
 
-Evidence: qa-results/all-tests.xml and full-suite/ contain full-suite evidence; acceptance.xml, metrics.json and test-results.csv contain acceptance-only evidence. Do not mix those denominators. tested-commit.txt identifies the base Git commit, not a new published revision. provenance.json and reviewed-source-sha256.json identify the tested working-tree snapshot with these fixes applied. After committing, rerun locally and update the tested commit and evidence.
+## Live evidence
 
-Skipped: live Gemini is explicitly opt-in; the actual API NP-101 gate needs its project-specific configuration and independent HTTP acceptance assets. Neither is counted as passed. These local results do not establish live model quality or real end-to-end ticket success.
+Selina ran B09b with gemini-3.1-flash-lite; the provided console reported one passed, 21 deselected, in 5.52 seconds. The committed JUnit case records 4.505 seconds, Builder-reported 3.62 seconds, zero repair iterations and 881 total model tokens. These are different timing boundaries; do not treat them as equivalent or infer a dollar cost. One run is not a statistical model-quality success rate.
 
-The Tester team's reported golden-ticket run is separate evidence. Obtain its ticket ID, tested source commit, mock/live mode, acceptance output and handoff artifact before incorporating it. Governance's NP-101–NP-103 results and system-level metrics must be added separately when confirmed.
+The test verifies real model generation for a synthetic balance calculation, passing local checks, result schema validation and independent reapplication/checking of the exported patch. It does not implement the actual HTTP refund endpoint, establish full NP-101 correctness, or verify human Gate 2 approval. The XML was committed in e522d1e; its exact execution commit was not embedded. Application and acceptance files in that evidence commit match the merged revision. No live request was made by the assistant during this final audit.
 
-Verification was performed by the assistant on the local reviewed checkout. GitHub CI and the full-history Gitleaks job have not been rerun by this update. Older docs/testing/local-results.xml, results/, and verification-update/ entries are historical snapshots; this summary supersedes their counts.
+B09b remains skipped in the default no-key regression by design even though a separate live run passed. B13 remains blocked until the actual API baseline, task, recorded patch and independent HTTP AC are configured. The actual golden-ticket run reported by the Tester team needs its own artifacts; Governance's NP-101–NP-103 system results are not supplied here.
+
+## CI and evidence provenance
+
+The merged-main GitHub run [48716996430](https://github.com/NorthPay-Payments/Build-Repo/actions/runs/48716996430) completed successfully; its test and secret-scan jobs were independently checked through GitHub's public API. The configured Gitleaks history scan retains narrowly scoped exceptions for deliberate fake test credentials. Passing this configured scan does not prove all security properties.
+
+Ruff lint and formatting also passed in the assistant's local merged-main audit. No production logic, tests, schemas or CI configuration changed during this documentation refresh. tested-commit.txt now identifies the merged revision; provenance.json and reviewed-source-sha256.json identify exact tested inputs. The CSV summarizer's line-ending fix is included in this source revision.
+
+Older qa-results/history/pre-merge-d8bdeac/, docs/testing/local-results.xml and docs/testing/results/ are historical evidence, not current measurements. Only results explicitly attributed to Selina were personally executed by her; this new merged-main regression was assistant-run.

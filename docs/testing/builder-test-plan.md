@@ -43,13 +43,13 @@ B12 creates a small controlled project test and invokes installed Ruff and pytes
 
 ## Optional live run
 
-Install `python -m pip install -e ".[dev,gemini]"`. Configure GEMINI_API_KEY and GEMINI_MODEL privately in the runtime, then set QA_RUN_LIVE=1. Run the same suite or select `-k live_gemini`. Never commit keys. A requested live run with missing credentials fails; quota/model/agent failures also remain failures. No requests were made during this package's verification.
+Install `python -m pip install -e ".[dev,gemini]"`. Configure GEMINI_API_KEY and GEMINI_MODEL privately in the runtime, then set QA_RUN_LIVE=1. Run the same suite or select `-k live_gemini`. Never commit keys. A requested live run with missing credentials fails; quota/model/agent failures also remain failures. Default regression makes no requests. Selina separately executed B09b successfully; see RESULTS_SUMMARY.md and qa-results/live-gemini.xml.
 
-B09b exercises a synthetic coding task and handoff, not the actual refund endpoint. It includes fixture code in the task description because the current adapter does not supply repository context automatically. This is a test fixture, not evidence that context discovery works.
+B09b exercises a synthetic coding task and handoff, not the actual refund endpoint. The synthetic task also includes its tiny source fixture in the description. The updated adapter supplies repository context; context-assembly behavior has developer unit tests. This live case alone does not establish context selection quality for larger projects.
 
 ## Real NP-101 gate
 
-See np101-setup.md. B13 is executable orchestration but requires project-specific task, recorded patch and independent HTTP acceptance command. Those real API assets were not supplied, so NP-101 endpoint acceptance is not complete or verified. Do not present the synthetic balance helper as NP-101 completion.
+See np101-setup.md. B13 is an opt-in orchestration gate, but requires project-specific task, recorded patch and independent HTTP acceptance command. Those real API assets were not supplied, so NP-101 endpoint acceptance is not complete or verified. Do not present the synthetic balance helper as NP-101 completion.
 
 ## Evidence and metrics
 
@@ -59,9 +59,41 @@ Use this suite for regression after merges. Compare the same cases across runs. 
 
 ## Test-fixture compatibility
 
-
 Integration tests use the current GenerationResponse tokens/file_edits fields and explicitly supply fixture check commands. The scope case has task context restricted to the assigned file, ensuring its unauthorized proposed edit reaches the guardrail rather than failing earlier on a conflicting request.
 
 The synthetic integration case exercises a refund helper and Git workflow. It does not expose a real HTTP endpoint, deduct earlier refunds or prove full golden-ticket completion. Actual API acceptance and the Tester team's reported golden run require separate artifacts identifying ticket, source revision, model mode, acceptance results and handoff.
 
 The synthetic integration fixture disables Python bytecode and pytest cache writes so incidental test-runner files do not violate its deliberately narrow allowed paths. Existing test preservation remains asserted through the delivered patch and original-repository checks. Referencing an unchanged, out-of-scope file by exact name currently causes context clarification; the fixture states preservation without requesting that path.
+
+## Definition of Ready
+
+Before accepting a task for implementation/testing:
+
+- Task has a ticket/task ID, clear acceptance criteria and required edge cases.
+- Plan approval is recorded in trusted configuration; scope and dependency decisions are explicit.
+- API repository baseline, task branch, schema version and tool commands are identified.
+- Dependencies and synthetic test data are available; missing requirements are clarified.
+
+The team's Definition of Done is in ../DEFINITION_OF_DONE.md. Passing a Builder stop/report test proves safe failure handling; the underlying feature is still not Done when its acceptance checks remain unresolved.
+
+## Regression and release practice
+
+Run lint, formatting and the complete default pytest suite after developer merges and before release. Developer unit/contract tests remain in the regression alongside QA acceptance cases. CI performs the default no-key run; explicitly authorized live runs are separate. Preserve pre-fix failures and compare the same cases after repairs. New cases changing the denominator must not be described as defect fixes.
+
+After a code commit, record its full hash with results. If only documentation/evidence changes afterward, identify the tested code revision explicitly rather than implying new tests ran against a later commit. Archive earlier XML/CSV/metrics before overwriting. Never combine default-run skips with a separate live run to claim one completely executed suite.
+
+For real API NP-101, obtain or run independent HTTP acceptance checks for partial refund, previous refunds, exactly remaining captured balance, exceeding it, and unchanged state on rejection. Follow the agreed contract for other invalid inputs. Synthetic helper assertions are not substitutes. Governance owns integrated NP-101–NP-103, approvals, red-team catch rate and system cost/latency evidence; Build QA records its own test/check metrics and integration evidence.
+
+## Reproduce current evidence
+
+From a clean checkout of the tested code, create/activate its environment and install `.[dev]`. Run `ruff check .`, `ruff format --check .`, then:
+
+```sh
+python -m pytest -q -o junit_family=xunit1 --junitxml=qa-results/all-tests.xml
+python scripts/summarize_qa_results.py qa-results/all-tests.xml --out qa-results/full-suite
+python -m pytest tests/acceptance/test_build_team_acceptance.py -v -rs -o junit_family=xunit1 --junitxml=qa-results/acceptance.xml
+python scripts/summarize_qa_results.py qa-results/acceptance.xml --out qa-results
+git rev-parse HEAD > qa-results/tested-commit.txt
+```
+
+Run the summary commands even if pytest fails, preserving genuine failures. The supplied acceptance.xml in the final audit is a filtered subset of one full run; running the commands above produces separately executed full and acceptance runs. A passing default run still skips two opt-in cases unless enabled. The separate pre-merge live result remains valid historical evidence; a post-merge live rerun needs authorized key/quota and must not silently reuse a cached model response.

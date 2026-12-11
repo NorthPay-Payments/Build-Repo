@@ -7,6 +7,6 @@
   "blocked/not-run": 2,
   "pass_rate_among_executed_percent": 100.0,
   "execution_rate_percent": 98.75,
-  "summed_test_seconds": 47.247,
-  "scope": "Builder acceptance test instances; inspect per-test skips and opt-in live/NP-101 results. Not model quality or ticket-success rate."
+  "summed_test_seconds": 46.591,
+  "scope": "Full merged-main regression: acceptance, contract, integration and developer unit tests; no live model calls."
 }
