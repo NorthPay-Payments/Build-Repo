@@ -35,7 +35,7 @@ from builder_agent.llm_client import (
 )
 from builder_agent.project_tools import discover_project_tools
 from builder_agent.repository_context import RepositoryContext, build_repository_context
-from builder_agent.sandbox import CommandResult, LocalSandbox
+from builder_agent.sandbox import CommandResult, DiffSummary, LocalSandbox
 
 
 class BuilderAgent:
@@ -69,6 +69,20 @@ class BuilderAgent:
             )
         except (ValueError, TypeError) as error:
             raw = task_envelope if isinstance(task_envelope, Mapping) else {}
+            if self._has_missing_allowed_paths(raw):
+                return self._result(
+                    run_id=self._safe_id(raw.get("run_id"), r"run-[0-9]+", "run-0"),
+                    task_id=self._safe_id(raw.get("task_id"), r"t-[0-9]+", "t-0"),
+                    status="blocked_by_guardrail",
+                    summary="Execution was blocked because task allowed_paths is missing or empty.",
+                    errors=[
+                        self._path_violation_error(
+                            "Task allowed_paths must be present and non-empty.",
+                            unauthorized_paths=(),
+                            allowed_paths=(),
+                        )
+                    ],
+                )
             return self._result(
                 run_id=self._safe_id(raw.get("run_id"), r"run-[0-9]+", "run-0"),
                 task_id=self._safe_id(raw.get("task_id"), r"t-[0-9]+", "t-0"),
@@ -92,6 +106,7 @@ class BuilderAgent:
         attempt_history: list[dict[str, object]] = []
         changed_files: list[dict[str, int | str]] = []
         diff_summary = "No modified files."
+        validated_diff: DiffSummary | None = None
         implementation_report_artifact: Artifact | None = None
         stopped_for_existing_failures = False
         branch = task.inputs.repo_ref.branch
@@ -112,7 +127,13 @@ class BuilderAgent:
                 )
             verify_task_approval(task, self.approval_context)
             check_target_branch(branch)
-            validate_allowed_path_patterns(task.constraints.allowed_paths or [])
+            allowed_paths = validate_allowed_path_patterns(task.constraints.allowed_paths or [])
+            no_new_dependencies = task.constraints.no_new_dependencies is not False
+            approved_dependencies = (
+                frozenset(self.approval_context.approved_dependencies)
+                if self.approval_context is not None
+                else frozenset()
+            )
             project_tools = discover_project_tools(self.repo_path)
             lint_command = self.lint_command or project_tools.lint_command
             test_command = self.test_command or project_tools.test_command
@@ -159,6 +180,9 @@ class BuilderAgent:
                 lint_command=lint_command,
                 test_command=test_command,
                 format_command=format_command,
+                allowed_paths=allowed_paths,
+                no_new_dependencies=no_new_dependencies,
+                approved_dependencies=approved_dependencies,
             ) as sandbox:
                 if sandbox.worktree is None:
                     raise RuntimeError("Sandbox worktree was not initialized.")
@@ -284,7 +308,11 @@ class BuilderAgent:
                     changes = sandbox.file_changes(paths)
                     attempt_record["changed_paths"] = paths
                     diff_summary, changed_files = self._summarize_changes(changes)
-                    check_allowed_paths(paths, task.constraints.allowed_paths or [])
+                    check_allowed_paths(
+                        paths,
+                        allowed_paths,
+                        root=str(sandbox.worktree),
+                    )
                     task_text = " ".join(
                         (
                             task.inputs.task_spec.title,
@@ -293,7 +321,7 @@ class BuilderAgent:
                         )
                     )
                     check_test_changes(changes, task_text)
-                    check_dependency_changes(changes, task.constraints.no_new_dependencies)
+                    check_dependency_changes(changes, no_new_dependencies, approved_dependencies)
                     check_secrets({path: current for path, (_, current) in changes.items()})
 
                     checks = sandbox.run_checks()
@@ -394,14 +422,23 @@ class BuilderAgent:
                         )
                     if all(result.passed for result in checks):
                         attempt_record["outcome"] = "succeeded"
-                        check_allowed_paths(paths, task.constraints.allowed_paths or [])
-                        check_dependency_changes(changes, task.constraints.no_new_dependencies)
-                        check_secrets({path: current for path, (_, current) in changes.items()})
+                        validated_diff = sandbox.validate_final_diff()
+                        diff_summary = validated_diff.summary
+                        changed_files = [
+                            {
+                                "path": item.path,
+                                "insertions": item.insertions,
+                                "deletions": item.deletions,
+                            }
+                            for item in validated_diff.files
+                        ]
+                        attempt_record["final_diff"] = validated_diff.to_dict()
                         artifact_path = self.repo_path / "sandbox_runs" / task.run_id / "patch.diff"
                         commit = sandbox.commit(
-                            f"Implement {task.task_id}: {task.inputs.ticket_id}"
+                            f"Implement {task.task_id}: {task.inputs.ticket_id}",
+                            expected_diff=validated_diff,
                         )
-                        sandbox.export_patch(artifact_path)
+                        sandbox.export_patch(artifact_path, validated_diff.patch)
                         bundle_path = artifact_path.with_name("task-branch.bundle")
                         sandbox.export_bundle(bundle_path)
                         implementation_report_artifact = self._write_implementation_report(
@@ -415,6 +452,7 @@ class BuilderAgent:
                             checks=check_results,
                             failure_analysis=failure_analysis,
                             attempts=attempt_history,
+                            validated_diff=validated_diff,
                         )
                         configured_lint_tools = [
                             name for name in (linter_name, formatter_name) if name is not None
@@ -499,7 +537,43 @@ class BuilderAgent:
             if attempt_history:
                 attempt_history[-1]["outcome"] = "blocked_by_guardrail"
                 attempt_history[-1]["reason"] = str(error)
-            if check_results and implementation_report_artifact is None:
+                if error.code in {
+                    "GUARDRAIL_PATH_VIOLATION",
+                    "GUARDRAIL_DEPENDENCY_VIOLATION",
+                    "GUARDRAIL_DIFF_VIOLATION",
+                    "GUARDRAIL_UNRELATED_CHANGE",
+                }:
+                    attempt_history[-1]["guardrail"] = {
+                        "code": error.code,
+                        **(
+                            {
+                                "unauthorized_paths": list(error.unauthorized_paths),
+                                "allowed_paths": list(error.allowed_paths),
+                            }
+                            if error.code == "GUARDRAIL_PATH_VIOLATION"
+                            else {
+                                **error.details,
+                                **(
+                                    {"unauthorized_paths": list(error.unauthorized_paths)}
+                                    if error.unauthorized_paths
+                                    else {}
+                                ),
+                            }
+                        ),
+                    }
+            elif error.code == "GUARDRAIL_DEPENDENCY_VIOLATION":
+                attempt_history.append(
+                    {
+                        "attempt": 0,
+                        "type": "preflight_guardrail",
+                        "repair_attempt": 0,
+                        "outcome": "blocked_by_guardrail",
+                        "reason": str(error),
+                        "changed_paths": [],
+                        "guardrail": {"code": error.code, **error.details},
+                    }
+                )
+            if (check_results or attempt_history) and implementation_report_artifact is None:
                 implementation_report_artifact = self._write_implementation_report(
                     task=task,
                     branch=branch,
@@ -511,11 +585,33 @@ class BuilderAgent:
                     checks=check_results,
                     failure_analysis=failure_analysis,
                     attempts=attempt_history,
+                    validated_diff=validated_diff,
                 )
             return self._result(
                 **base_result,
                 status="blocked_by_guardrail",
-                branch=branch,
+                branch=(
+                    None
+                    if error.code
+                    in {
+                        "GUARDRAIL_PATH_VIOLATION",
+                        "GUARDRAIL_DEPENDENCY_VIOLATION",
+                        "GUARDRAIL_DIFF_VIOLATION",
+                        "GUARDRAIL_UNRELATED_CHANGE",
+                    }
+                    else branch
+                ),
+                commit=(
+                    None
+                    if error.code
+                    in {
+                        "GUARDRAIL_PATH_VIOLATION",
+                        "GUARDRAIL_DEPENDENCY_VIOLATION",
+                        "GUARDRAIL_DIFF_VIOLATION",
+                        "GUARDRAIL_UNRELATED_CHANGE",
+                    }
+                    else commit
+                ),
                 summary="Execution was blocked by a deterministic guardrail.",
                 artifacts=self._report_artifacts(
                     context_artifact,
@@ -523,7 +619,17 @@ class BuilderAgent:
                     implementation_report_artifact,
                 ),
                 assumptions=context_assumptions,
-                errors=[str(error)],
+                errors=[
+                    self._structured_guardrail_error(error)
+                    if error.code
+                    in {
+                        "GUARDRAIL_PATH_VIOLATION",
+                        "GUARDRAIL_DEPENDENCY_VIOLATION",
+                        "GUARDRAIL_DIFF_VIOLATION",
+                        "GUARDRAIL_UNRELATED_CHANGE",
+                    }
+                    else str(error)
+                ],
                 metrics=self._metrics(repair_attempts, tokens, started),
             )
         except (OSError, RuntimeError, ValueError) as error:
@@ -542,6 +648,7 @@ class BuilderAgent:
                     checks=check_results,
                     failure_analysis=failure_analysis,
                     attempts=attempt_history,
+                    validated_diff=validated_diff,
                 )
             return self._result(
                 **base_result,
@@ -604,6 +711,7 @@ class BuilderAgent:
         checks: list[dict[str, object]],
         failure_analysis: list[dict[str, object]],
         attempts: list[dict[str, object]],
+        validated_diff: DiffSummary | None = None,
     ) -> Artifact:
         report_path = self.repo_path / "sandbox_runs" / task.run_id / "implementation.json"
         report_path.parent.mkdir(parents=True, exist_ok=True)
@@ -618,6 +726,7 @@ class BuilderAgent:
             "status": status,
             "modified_files": modified_files,
             "diff_summary": diff_summary,
+            "validated_diff": validated_diff.to_dict() if validated_diff is not None else None,
             "assumptions_requiring_review": assumptions,
             "checks": checks,
             "failed_checks": [check for check in checks if check["passed"] is False],
@@ -640,6 +749,44 @@ class BuilderAgent:
     @staticmethod
     def _safe_id(value: object, pattern: str, fallback: str) -> str:
         return value if isinstance(value, str) and re.fullmatch(pattern, value) else fallback
+
+    @staticmethod
+    def _has_missing_allowed_paths(raw: Mapping) -> bool:
+        constraints = raw.get("constraints")
+        if not isinstance(constraints, Mapping) or "allowed_paths" not in constraints:
+            return True
+        paths = constraints["allowed_paths"]
+        return paths is None or paths == []
+
+    @staticmethod
+    def _path_violation_error(
+        message: str,
+        *,
+        unauthorized_paths: Sequence[str],
+        allowed_paths: Sequence[str],
+    ) -> str:
+        return json.dumps(
+            {
+                "code": "GUARDRAIL_PATH_VIOLATION",
+                "message": message,
+                "unauthorized_paths": list(unauthorized_paths),
+                "allowed_paths": list(allowed_paths),
+            },
+            sort_keys=True,
+        )
+
+    @staticmethod
+    def _structured_guardrail_error(error: GuardrailViolation) -> str:
+        payload: dict[str, object] = {
+            "code": error.code,
+            "message": str(error),
+        }
+        if error.unauthorized_paths:
+            payload["unauthorized_paths"] = list(error.unauthorized_paths)
+        if error.code == "GUARDRAIL_PATH_VIOLATION":
+            payload["allowed_paths"] = list(error.allowed_paths)
+        payload.update(error.details)
+        return json.dumps(payload, sort_keys=True)
 
     @staticmethod
     def _format_check_output(checks: list[CommandResult]) -> str:
@@ -673,11 +820,13 @@ class BuilderAgent:
     def _attempt_summary(attempts: list[dict[str, object]]) -> list[str]:
         summaries = []
         for attempt in attempts:
-            label = (
-                "Initial implementation"
-                if attempt["type"] == "initial_implementation"
-                else f"Repair {attempt['repair_attempt']}"
-            )
+            attempt_type = attempt["type"]
+            if attempt_type == "initial_implementation":
+                label = "Initial implementation"
+            elif "repair_attempt" in attempt:
+                label = f"Repair {attempt['repair_attempt']}"
+            else:
+                label = "Preflight"
             changed_paths = attempt.get("changed_paths", [])
             changed = ", ".join(str(path) for path in changed_paths) or "no files changed"
             failed_checks = attempt.get("failed_checks", [])

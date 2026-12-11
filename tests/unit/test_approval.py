@@ -36,6 +36,28 @@ def test_loads_approval_from_orchestrator_config(tmp_path):
     assert approval.approved_ticket_ids == frozenset({"NP-101"})
 
 
+def test_parses_immutable_approved_dependency_allowlist():
+    approval = parse_approval_context(
+        {
+            **_config(),
+            "approved_dependencies": ["httpx>=0.27", "fastpay-utils"],
+        }
+    )
+
+    assert approval.approved_dependencies == frozenset({"httpx>=0.27", "fastpay-utils"})
+
+
+def test_parses_versioned_dependency_mapping():
+    approval = parse_approval_context(
+        {
+            **_config(),
+            "approved_dependencies": {"httpx": ">=0.27", "pytest": None},
+        }
+    )
+
+    assert approval.approved_dependencies == frozenset({"httpx>=0.27", "pytest"})
+
+
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [

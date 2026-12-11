@@ -69,7 +69,13 @@ def api_repo(tmp_path):
     source.parent.mkdir(parents=True)
     source.write_text(BROKEN)
     git(repo, "add", ".")
-    git(repo, "commit", "-m", "Synthetic starting state")
+    git(
+        repo,
+        "commit",
+        "-m",
+        "Synthetic starting state\n\nCo-authored-by: copilot-swe-agent[bot] "
+        "<198982749+Copilot@users.noreply.github.com>",
+    )
     return repo
 
 

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from builder_agent.contracts import TaskEnvelope
-from builder_agent.guardrails import GuardrailViolation
+from builder_agent.guardrails import GuardrailViolation, normalize_approved_dependencies
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,7 @@ class ApprovalContext:
     approved_at: str
     plan_id: str
     approved_ticket_ids: frozenset[str]
+    approved_dependencies: frozenset[str] = frozenset()
 
 
 def _nonempty_string(value: Any, field: str) -> str:
@@ -58,6 +59,12 @@ def parse_approval_context(payload: dict[str, Any]) -> ApprovalContext:
         raise ValueError(
             "human_plan_approval.approved_ticket_ids must contain non-empty ticket IDs."
         )
+    try:
+        approved_dependencies = normalize_approved_dependencies(
+            payload.get("approved_dependencies", ())
+        )
+    except ValueError as error:
+        raise ValueError(f"Invalid approved_dependencies allow-list: {error}") from error
 
     return ApprovalContext(
         approved=approved,
@@ -65,6 +72,7 @@ def parse_approval_context(payload: dict[str, Any]) -> ApprovalContext:
         approved_at=approved_at,
         plan_id=plan_id,
         approved_ticket_ids=frozenset(ticket_id.strip() for ticket_id in ticket_ids),
+        approved_dependencies=approved_dependencies,
     )
 
 

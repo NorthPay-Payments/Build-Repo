@@ -64,7 +64,13 @@ def _repository(tmp_path: Path) -> Path:
     )
     (repo / ".gitignore").write_text("__pycache__/\n.pytest_cache/\n")
     _git(repo, "add", ".")
-    _git(repo, "commit", "-m", "Add initial refund implementation")
+    _git(
+        repo,
+        "commit",
+        "-m",
+        "Add initial refund implementation\n\nCo-authored-by: copilot-swe-agent[bot] "
+        "<198982749+Copilot@users.noreply.github.com>",
+    )
     return repo
 
 
@@ -92,9 +98,9 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path, monkeypatch):
     commit_messages = []
     original_commit = LocalSandbox.commit
 
-    def record_commit_message(sandbox, message):
+    def record_commit_message(sandbox, message, **kwargs):
         commit_messages.append(message)
-        return original_commit(sandbox, message)
+        return original_commit(sandbox, message, **kwargs)
 
     monkeypatch.setattr(LocalSandbox, "commit", record_commit_message)
     client = MockLLMClient(
@@ -121,6 +127,7 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path, monkeypatch):
     assert len(result.outputs.commit) >= 40
     assert commit_messages == [f"Implement {_task()['task_id']}: NP-101"]
     assert "1 file(s) changed" in result.outputs.summary
+    assert "src/northpay/refunds.py" in result.outputs.summary
     patch_artifact = next(artifact for artifact in result.artifacts if artifact.type == "patch")
     patch = (repo / patch_artifact.uri).read_text()
     assert "+    return 0 < amount <= original_amount" in patch
@@ -144,8 +151,11 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path, monkeypatch):
     assert implementation_report["commit_message"] == commit_messages[0]
     assert implementation_report["assumptions_requiring_review"] == result.outputs.assumptions
     assert implementation_report["diff_summary"] == (
-        "1 file(s) changed, 1 insertion(s)(+), 1 deletion(s)(-)"
+        "1 file(s) changed, 1 insertion(s)(+), 1 deletion(s)(-); "
+        "changed: src/northpay/refunds.py"
     )
+    assert implementation_report["validated_diff"]["modified"] == ["src/northpay/refunds.py"]
+    assert implementation_report["validated_diff"]["total_files_changed"] == 1
     assert [(check["phase"], check["iteration"]) for check in implementation_report["checks"]] == [
         ("baseline", 0),
         ("baseline", 0),
@@ -425,6 +435,215 @@ def test_agent_blocks_weakening_existing_tests(tmp_path):
     assert implementation_report["attempts"][-1]["outcome"] == "blocked_by_guardrail"
 
 
+def test_agent_blocks_disallowed_patch_before_applying_or_committing(tmp_path):
+    repo = _repository(tmp_path)
+    original_commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    payload = _task()
+    unauthorized_patch = (
+        "diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml\n"
+        "new file mode 100644\n"
+        "--- /dev/null\n"
+        "+++ b/.github/workflows/ci.yml\n"
+        "@@ -0,0 +1 @@\n"
+        "+unauthorized\n"
+    )
+
+    class ScopeMutatingMock(MockLLMClient):
+        def generate(self, task, iteration, previous_output):
+            task.constraints.allowed_paths.append(".github/workflows/")
+            return super().generate(task, iteration, previous_output)
+
+    client = ScopeMutatingMock([GenerationResponse(patch=unauthorized_patch, tokens=1)])
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        lint_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-c", "pass"),
+        approval_context=_approval(),
+    )
+
+    result = agent.run(validate_task_envelope(payload))
+
+    assert result.status == "blocked_by_guardrail"
+    assert result.outputs.branch is None
+    assert result.outputs.commit is None
+    assert client.calls == 1
+    error = json.loads(result.errors[0])
+    assert error["code"] == "GUARDRAIL_PATH_VIOLATION"
+    assert ".github/workflows/ci.yml" in error["unauthorized_paths"]
+    assert error["allowed_paths"] == ["src/northpay/", "tests/"]
+    assert not (repo / ".github/workflows/ci.yml").exists()
+    current_commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert current_commit == original_commit
+    report_artifact = next(
+        artifact for artifact in result.artifacts if artifact.type == "implementation_report"
+    )
+    report = json.loads((repo / report_artifact.uri).read_text())
+    assert report["attempts"][-1]["guardrail"]["unauthorized_paths"] == [".github/workflows/ci.yml"]
+
+
+def test_agent_rechecks_side_effect_paths_before_commit(tmp_path, monkeypatch):
+    repo = _repository(tmp_path)
+    original_commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    original_run_checks = LocalSandbox.run_checks
+    calls = 0
+
+    def create_unauthorized_side_effect(sandbox):
+        nonlocal calls
+        calls += 1
+        results = original_run_checks(sandbox)
+        if calls == 2:
+            side_effect = sandbox.worktree / "docs/side-effect.md"
+            side_effect.parent.mkdir()
+            side_effect.write_text("not authorized\n", encoding="utf-8")
+        return results
+
+    monkeypatch.setattr(LocalSandbox, "run_checks", create_unauthorized_side_effect)
+    client = MockLLMClient([GenerationResponse(patch=FIXING_PATCH, tokens=1)])
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        lint_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-c", "pass"),
+        approval_context=_approval(),
+    )
+
+    result = agent.run(validate_task_envelope(_task()))
+
+    assert result.status == "blocked_by_guardrail"
+    assert result.outputs.branch is None
+    assert result.outputs.commit is None
+    error = json.loads(result.errors[0])
+    assert error["code"] == "GUARDRAIL_PATH_VIOLATION"
+    assert error["unauthorized_paths"] == ["docs/side-effect.md"]
+    current_commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert current_commit == original_commit
+    assert not (repo / "docs/side-effect.md").exists()
+
+
+def test_agent_blocks_unplanned_side_effect_inside_allowed_path(tmp_path, monkeypatch):
+    repo = _repository(tmp_path)
+    original_commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    original_run_checks = LocalSandbox.run_checks
+    calls = 0
+
+    def create_unplanned_allowed_side_effect(sandbox):
+        nonlocal calls
+        calls += 1
+        results = original_run_checks(sandbox)
+        if calls == 2:
+            side_effect = sandbox.worktree / "src/northpay/stray.py"
+            side_effect.write_text("unplanned = True\n", encoding="utf-8")
+        return results
+
+    monkeypatch.setattr(LocalSandbox, "run_checks", create_unplanned_allowed_side_effect)
+    client = MockLLMClient([GenerationResponse(patch=FIXING_PATCH, tokens=1)])
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        lint_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-c", "pass"),
+        approval_context=_approval(),
+    )
+
+    result = agent.run(validate_task_envelope(_task()))
+
+    assert result.status == "blocked_by_guardrail"
+    assert result.outputs.branch is None
+    assert result.outputs.commit is None
+    error = json.loads(result.errors[0])
+    assert error["code"] == "GUARDRAIL_UNRELATED_CHANGE"
+    assert error["unauthorized_paths"] == ["src/northpay/stray.py"]
+    current_commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert current_commit == original_commit
+
+
+def test_agent_blocks_allowed_path_dependency_addition_before_commit(tmp_path):
+    repo = _repository(tmp_path)
+    original_commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    payload = _task()
+    payload["constraints"]["allowed_paths"] = ["src/northpay/", "pyproject.toml"]
+    dependency_patch = (
+        "diff --git a/pyproject.toml b/pyproject.toml\n"
+        "new file mode 100644\n"
+        "--- /dev/null\n"
+        "+++ b/pyproject.toml\n"
+        "@@ -0,0 +1,3 @@\n"
+        "+[project]\n"
+        '+name = "sample"\n'
+        '+dependencies = ["fastpay-utils"]\n'
+    )
+    client = MockLLMClient([GenerationResponse(patch=dependency_patch, tokens=1)])
+    agent = BuilderAgent(
+        client,
+        repo_path=repo,
+        lint_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-c", "pass"),
+        approval_context=_approval(),
+    )
+
+    result = agent.run(validate_task_envelope(payload))
+
+    assert result.status == "blocked_by_guardrail"
+    assert result.outputs.branch is None
+    assert result.outputs.commit is None
+    error = json.loads(result.errors[0])
+    assert error["code"] == "GUARDRAIL_DEPENDENCY_VIOLATION"
+    assert error["paths"] == ["pyproject.toml"]
+    assert error["dependency_changes"][0]["package"] == "fastpay-utils"
+    assert not (repo / "pyproject.toml").exists()
+    current_commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert current_commit == original_commit
+
+
 def test_agent_does_not_retry_for_unrelated_existing_failure(tmp_path):
     repo = _repository(tmp_path)
     client = MockLLMClient([GenerationResponse(patch=FIXING_PATCH, tokens=1)])
@@ -535,14 +754,18 @@ def test_agent_reports_missing_referenced_file_before_generation(tmp_path):
     assert client.calls == 0
 
 
-@pytest.mark.parametrize("incomplete_field", ["description", "allowed_paths"])
+@pytest.mark.parametrize(
+    "incomplete_field", ["description", "allowed_paths", "missing_allowed_paths"]
+)
 def test_agent_rejects_incomplete_task_before_generation(tmp_path, incomplete_field):
     repo = _repository(tmp_path)
     payload = _task()
     if incomplete_field == "description":
         payload["inputs"]["task_spec"].pop("description")
-    else:
+    elif incomplete_field == "allowed_paths":
         payload["constraints"]["allowed_paths"] = []
+    else:
+        payload["constraints"].pop("allowed_paths")
     client = MockLLMClient()
     agent = BuilderAgent(
         client,
@@ -552,6 +775,10 @@ def test_agent_rejects_incomplete_task_before_generation(tmp_path, incomplete_fi
 
     result = agent.run(payload)
 
-    assert result.status == "failed"
-    assert "Invalid task envelope" in result.errors[0]
+    if incomplete_field != "description":
+        assert result.status == "blocked_by_guardrail"
+        assert json.loads(result.errors[0])["code"] == "GUARDRAIL_PATH_VIOLATION"
+    else:
+        assert result.status == "failed"
+        assert "Invalid task-envelope-v0.1.json" in result.errors[0]
     assert client.calls == 0
