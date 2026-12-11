@@ -343,7 +343,10 @@ class BuilderAgent:
                         max_seconds=task.budget.max_seconds,
                         max_iterations=task.constraints.max_iterations,
                     )
-                    sandbox.apply_patch(response.patch)
+                    if response.file_edits:
+                        sandbox.apply_file_edits(response.file_edits)
+                    else:
+                        sandbox.apply_patch(response.patch)
                     paths = sandbox.modified_paths()
                     changes = sandbox.file_changes(paths)
                     attempt_record["changed_paths"] = paths
