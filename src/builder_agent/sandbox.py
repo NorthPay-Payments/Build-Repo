@@ -275,6 +275,14 @@ class LocalSandbox:
             raise ValueError("Edit path must not traverse outside the repository.")
         return "/".join(parts)
 
+    @staticmethod
+    def _is_unchanged_text(existing: str, candidate: str) -> bool:
+        if existing == candidate:
+            return True
+        return existing.replace("\r\n", "\n").rstrip("\n") == candidate.replace(
+            "\r\n", "\n"
+        ).rstrip("\n")
+
     def apply_file_edits(self, edits: Sequence[FileEdit]) -> None:
         if not edits:
             return
@@ -348,8 +356,18 @@ class LocalSandbox:
                 elif target.exists():
                     raise ValueError(f"Refusing to delete non-file path: {normalized_path}")
             else:
+                new_text = content or ""
+                if target.is_file() and not target.is_symlink():
+                    try:
+                        existing_text = target.read_text(encoding="utf-8")
+                    except (OSError, UnicodeDecodeError):
+                        existing_text = None
+                    if existing_text is not None and self._is_unchanged_text(
+                        existing_text, new_text
+                    ):
+                        continue
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(content or "", encoding="utf-8")
+                target.write_text(new_text, encoding="utf-8")
             self._planned_paths.add(normalized_path)
 
     def _check_patch_dependency_changes(self, patch: str) -> None:
@@ -747,9 +765,7 @@ class LocalSandbox:
                 else:
                     modified.add(path)
 
-        untracked = self._git(
-            "ls-files", "--others", "--exclude-standard", "-z"
-        ).split("\0")
+        untracked = self._git("ls-files", "--others", "--exclude-standard", "-z").split("\0")
         added.update(path for path in untracked if path)
         renamed_paths = {path for pair in renamed for path in pair}
         added.difference_update(renamed_paths)
@@ -769,17 +785,13 @@ class LocalSandbox:
             "added": added,
             "modified": modified,
             "deleted": deleted,
-            "renamed": [
-                {"from": source, "to": destination} for source, destination in renamed
-            ],
+            "renamed": [{"from": source, "to": destination} for source, destination in renamed],
         }
 
     def _numstat(self) -> dict[str, tuple[int, int]]:
         if self.starting_head is None:
             raise RuntimeError("Sandbox starting HEAD has not been recorded.")
-        raw = self._git(
-            "diff", "--numstat", "-z", "--find-renames", self.starting_head
-        ).split("\0")
+        raw = self._git("diff", "--numstat", "-z", "--find-renames", self.starting_head).split("\0")
         stats: dict[str, tuple[int, int]] = {}
         index = 0
         while index < len(raw) and raw[index]:
@@ -883,9 +895,7 @@ class LocalSandbox:
                 f"{', '.join(unexpected)}.",
                 code="GUARDRAIL_UNRELATED_CHANGE",
                 unauthorized_paths=unexpected,
-                details={
-                    "reason": "staged paths were not part of an accepted implementation patch"
-                },
+                details={"reason": "staged paths were not part of an accepted implementation patch"},
             )
 
         stats = self._numstat()
