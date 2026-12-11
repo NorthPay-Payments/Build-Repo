@@ -27,9 +27,7 @@ def _dependency_names(project: dict[str, Any]) -> set[str]:
     requirement_groups = [metadata.get("dependencies", [])]
     optional_dependencies = metadata.get("optional-dependencies", {})
     if not isinstance(optional_dependencies, dict):
-        raise ValueError(
-            "The [project.optional-dependencies] table must be a table."
-        )
+        raise ValueError("The [project.optional-dependencies] table must be a table.")
     requirement_groups.extend(optional_dependencies.values())
     for group in requirement_groups:
         if not isinstance(group, list) or not all(
@@ -78,10 +76,7 @@ def discover_project_tools(repository: str | Path) -> ProjectTools:
         linter = None
         lint_command = None
 
-    black_configured = (
-        isinstance(tool_config.get("black"), dict)
-        or "black" in dependencies
-    )
+    black_configured = isinstance(tool_config.get("black"), dict) or "black" in dependencies
     if ruff_configured:
         formatter = "ruff format"
         format_command = ("ruff", "format", "--check", ".")

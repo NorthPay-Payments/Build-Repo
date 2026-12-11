@@ -7,7 +7,7 @@ def test_discovers_ruff_and_pytest_configuration(tmp_path: Path):
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "sample"\n'
         '[project.optional-dependencies]\ndev = ["pytest>=8", "ruff>=0.5"]\n'
-        '[tool.ruff]\nline-length = 100\n'
+        "[tool.ruff]\nline-length = 100\n"
         '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n',
         encoding="utf-8",
     )

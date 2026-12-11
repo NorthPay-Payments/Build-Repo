@@ -1,12 +1,12 @@
 {
-  "total_test_instances": 13,
-  "executed": 12,
-  "passed": 7,
-  "failed": 5,
+  "total_test_instances": 22,
+  "executed": 20,
+  "passed": 20,
+  "failed": 0,
   "error": 0,
-  "blocked/not-run": 1,
-  "pass_rate_among_executed_percent": 58.33,
-  "execution_rate_percent": 92.31,
-  "summed_test_seconds": 5.069,
-  "scope": "Mock-based acceptance and local Gemini-mode readiness, not live model quality"
+  "blocked/not-run": 2,
+  "pass_rate_among_executed_percent": 100.0,
+  "execution_rate_percent": 90.91,
+  "summed_test_seconds": 19.337,
+  "scope": "Builder acceptance test instances; inspect per-test skips and opt-in live/NP-101 results. Not model quality or ticket-success rate."
 }

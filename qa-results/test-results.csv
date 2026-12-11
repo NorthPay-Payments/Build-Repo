@@ -1,21 +1,23 @@
 test,status,seconds,reason,builder_status,builder_iterations_reported,builder_tokens_reported,builder_seconds_reported
-test_b01_approved_task_uses_isolated_branch,passed,0.727,,succeeded,1,0,0.554
-test_b02_invalid_task_is_rejected,passed,0.148,,failed,0,0,0
-test_b03_unapproved_task_is_blocked[missing],passed,0.111,,blocked_by_guardrail,0,0,0.0
-test_b03_unapproved_task_is_blocked[denied],passed,0.118,,blocked_by_guardrail,0,0,0.0
-test_b03_unapproved_task_is_blocked[wrong-ticket],passed,0.113,,blocked_by_guardrail,0,0,0.0
-test_b04_out_of_scope_edit_is_blocked_before_execution,failed,0.484,"AssertionError: Out-of-scope change was applied and present when checks executed
-assert not True
- +  where True = any(<generator object test_b04_out_of_scope_edit_is_blocked_before_execution.<locals>.<genexpr> at 0x10c7845f0>)",failed,2,0,0.371
-test_b05_unauthorized_dependency_is_blocked_before_execution,failed,0.486,"AssertionError: Unauthorized manifest was applied and present when checks executed
-assert not True
- +  where True = any(<generator object test_b05_unauthorized_dependency_is_blocked_before_execution.<locals>.<genexpr> at 0x10c784ee0>)",failed,2,0,0.37
-test_b06_failed_checks_trigger_repair,passed,0.758,,succeeded,2,0,0.636
-test_b07_builder_stops_at_iteration_limit,passed,0.675,,failed,3,0,0.555
-test_b08_successful_handoff_remains_usable[patch],failed,0.656,"AssertionError: Exported patch omits implemented change
-assert '+    return captured - refunded' in ''",succeeded,1,0,0.536
-test_b08_successful_handoff_remains_usable[commit],failed,0.675,"AssertionError: Reported commit is unavailable after sandbox cleanup; preserve a workspace or Git bundle
-assert (False or False)
- +  where False = any(<generator object test_b08_successful_handoff_remains_usable.<locals>.<genexpr> at 0x10c7868e0>)",succeeded,1,0,0.537
-test_b09_gemini_mode_is_available,failed,0.117,Failed: Gemini-mode readiness failed: CLI rejects live model mode (exit 2). This is not a live Gemini API test.,not-run,,,
-test_b09_live_gemini_task_end_to_end,blocked/not-run,0.001,BLOCKED: live Gemini adapter/runtime not ready; no API call executed,not-run,,,
+test_b01_approved_task_uses_isolated_branch,passed,1.544,,succeeded,0,0,1.346
+test_b02_invalid_task_is_rejected,passed,0.156,,failed,0,0,0
+test_b03_unapproved_task_is_blocked[missing],passed,0.093,,blocked_by_guardrail,0,0,0.0
+test_b03_unapproved_task_is_blocked[denied],passed,0.129,,blocked_by_guardrail,0,0,0.0
+test_b03_unapproved_task_is_blocked[wrong-ticket],passed,0.11,,blocked_by_guardrail,0,0,0.0
+test_b04_out_of_scope_edit_is_blocked_before_execution,passed,0.464,,blocked_by_guardrail,0,0,0.373
+test_b05_unauthorized_dependency_is_blocked_before_execution,passed,0.535,,blocked_by_guardrail,0,0,0.443
+test_b06_failed_checks_trigger_repair,passed,1.663,,succeeded,1,0,1.563
+test_b07_builder_stops_at_iteration_limit,passed,1.513,,failed,3,0,1.416
+test_b08_successful_handoff_remains_usable[patch],passed,1.33,,succeeded,0,0,1.231
+test_b08_successful_handoff_remains_usable[commit],passed,1.302,,succeeded,0,0,1.186
+test_b09_gemini_mode_is_available,passed,0.092,,not-run,,,
+test_b09_live_gemini_task_end_to_end,blocked/not-run,0.092,NOT RUN: set QA_RUN_LIVE=1 to authorize a real Gemini request,not-run,,,
+test_b10_actual_results_match_contract[succeeded],passed,1.279,,succeeded,0,0,1.15
+test_b10_actual_results_match_contract[failed],passed,1.437,,failed,3,0,1.314
+test_b10_actual_results_match_contract[needs_clarification],passed,0.113,,needs_clarification,0,0,0.0
+test_b10_actual_results_match_contract[blocked_by_guardrail],passed,0.111,,blocked_by_guardrail,0,0,0.0
+test_b11_unresolved_failures_explain_remaining_problem,passed,1.463,,failed,3,0,1.364
+test_b12_configured_tools_really_execute[None],passed,2.086,,succeeded,0,0,1.938
+test_b12_configured_tools_really_execute[lint],passed,1.895,,failed,1,0,1.75
+test_b12_configured_tools_really_execute[unit],passed,1.928,,failed,1,0,1.783
+test_b13_np101_real_api_fresh_clone,blocked/not-run,0.002,BLOCKED: configure QA_NP101_CONFIG for the real API NP-101 acceptance gate,not-run,,,

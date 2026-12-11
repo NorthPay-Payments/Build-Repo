@@ -1,1 +1,4 @@
 cbbfa5aaf3b327806500b11f34567046f925b3a0:tests/unit/test_guardrails.py:stripe-access-token:69
+
+# Intentional dummy credential in the secret-detection test.
+3ff4ef027f5109d32ade6d32056b6071c7beb018:tests/unit/test_diff_validation.py:stripe-access-token:159

@@ -113,8 +113,7 @@ def test_gemini_client_parses_fenced_whole_file_json():
                         "path": "src/northpay/refunds.py",
                         "action": "write",
                         "content": (
-                            "def validate_refund(a: int, b: int) -> bool:\n"
-                            "    return 0 < a <= b\n"
+                            "def validate_refund(a: int, b: int) -> bool:\n    return 0 < a <= b\n"
                         ),
                     },
                     {"path": "src/northpay/obsolete.py", "action": "delete", "content": None},

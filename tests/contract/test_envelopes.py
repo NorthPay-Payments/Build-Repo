@@ -65,7 +65,7 @@ def test_invalid_task_fixture_fails_validation():
 
 
 def test_unknown_result_status_fails_validation():
-    payload = json.loads((RESULT_FIXTURES / " sample-result-succeeded.json").read_text())
+    payload = json.loads((RESULT_FIXTURES / "sample-result-succeeded.json").read_text())
     payload["status"] = "queued"
     with pytest.raises(ValueError, match="Invalid"):
         validate_result_envelope(payload)
@@ -76,7 +76,7 @@ def test_unknown_result_status_fails_validation():
     ["succeeded", "failed", "needs_clarification", "blocked_by_guardrail"],
 )
 def test_all_result_statuses_match_contract(status):
-    payload = json.loads((RESULT_FIXTURES / " sample-result-succeeded.json").read_text())
+    payload = json.loads((RESULT_FIXTURES / "sample-result-succeeded.json").read_text())
     payload["status"] = status
     result = validate_result_envelope(payload)
     assert result.status == status

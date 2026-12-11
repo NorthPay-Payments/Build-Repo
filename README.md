@@ -244,3 +244,14 @@ GitHub Actions runs the same lint, formatting, and test checks on pushes to `mai
 - **Containerized OS/network sandbox:** Upgrade `LocalSandbox` from subprocess/worktree isolation to an ephemeral rootless container with network egress disabled during `ruff` and `pytest` execution.
 - **AST-aware symbol & call-graph ranking:** Enhance `repository_inspector.py` with cross-file call-graph indexing so multi-file tickets surface exact caller/callee signatures within smaller token budgets.
 - **Multi-provider fallback routing:** Wire `LLMConfiguration.fallback_model` into an automatic retry wrapper so transient rate-limit errors fall back cleanly without consuming a repair iteration.
+
+## Build team QA regression checks
+
+The expanded acceptance suite runs without Gemini credentials by default:
+
+```bash
+python -m pytest tests/acceptance/test_build_team_acceptance.py -v -rs -o junit_family=xunit1 --junitxml=qa-results/acceptance.xml
+python scripts/summarize_qa_results.py qa-results/acceptance.xml --out qa-results
+```
+
+Run the summary even if pytest reports failures. Live Gemini execution requires explicit QA_RUN_LIVE=1 plus private GEMINI_API_KEY/GEMINI_MODEL runtime settings. Real API NP-101 testing requires QA_NP101_CONFIG; see docs/testing/np101-setup.md. Skips are not passes. The synthetic integration fixture is not a full HTTP partial-refund implementation.

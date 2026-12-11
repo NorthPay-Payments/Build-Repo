@@ -162,8 +162,7 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path, monkeypatch):
     assert implementation_report["commit_message"] == commit_messages[0]
     assert implementation_report["assumptions_requiring_review"] == result.outputs.assumptions
     assert implementation_report["diff_summary"] == (
-        "1 file(s) changed, 1 insertion(s)(+), 1 deletion(s)(-); "
-        "changed: src/northpay/refunds.py"
+        "1 file(s) changed, 1 insertion(s)(+), 1 deletion(s)(-); changed: src/northpay/refunds.py"
     )
     assert implementation_report["validated_diff"]["modified"] == ["src/northpay/refunds.py"]
     assert implementation_report["validated_diff"]["total_files_changed"] == 1

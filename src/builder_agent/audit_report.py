@@ -190,19 +190,13 @@ class ImplementationAuditReport:
         state: AuditExecutionState,
     ) -> ImplementationAuditReport:
         task = state.task
-        raw_inputs = (
-            task_envelope.get("inputs", {}) if isinstance(task_envelope, Mapping) else {}
-        )
+        raw_inputs = task_envelope.get("inputs", {}) if isinstance(task_envelope, Mapping) else {}
         raw_repo_ref = raw_inputs.get("repo_ref", {}) if isinstance(raw_inputs, Mapping) else {}
         task_id = task.task_id if task is not None else result.task_id
         run_id = task.run_id if task is not None else result.run_id
         ticket = task.inputs.ticket_id if task is not None else raw_inputs.get("ticket_id")
         base = task.inputs.repo_ref.base if task is not None else raw_repo_ref.get("base")
-        branch = (
-            task.inputs.repo_ref.branch
-            if task is not None and state.branch_started
-            else None
-        )
+        branch = task.inputs.repo_ref.branch if task is not None and state.branch_started else None
         if task is None and state.branch_started:
             branch = raw_repo_ref.get("branch")
 
@@ -230,9 +224,7 @@ class ImplementationAuditReport:
                 change_summary[key] = diff[key]
         check_results = state.check_results
         lint_commands = {
-            command
-            for command in (state.lint_command, state.format_command)
-            if command is not None
+            command for command in (state.lint_command, state.format_command) if command is not None
         }
         test_command = state.test_command
         lint_results = [
@@ -245,15 +237,9 @@ class ImplementationAuditReport:
             cls._format_check(item)
             for item in check_results
             if tuple(item.get("command", [])) == ("unit test framework",)
-            or (
-                test_command is not None
-                and tuple(item.get("command", [])) == test_command
-            )
+            or (test_command is not None and tuple(item.get("command", [])) == test_command)
         ]
-        attempts = [
-            cls._format_attempt(item)
-            for item in state.attempts
-        ]
+        attempts = [cls._format_attempt(item) for item in state.attempts]
         violations = cls._scope_violations(state.scope_violations, result.errors)
         unresolved = (
             [str(issue) for issue in result.errors]
@@ -267,9 +253,7 @@ class ImplementationAuditReport:
         )
         assumptions = list(result.outputs.assumptions)
         max_iterations = (
-            task.constraints.max_iterations
-            if task is not None
-            else state.max_iterations
+            task.constraints.max_iterations if task is not None else state.max_iterations
         )
         return cls(
             task_id=str(task_id),
@@ -293,9 +277,7 @@ class ImplementationAuditReport:
             ),
             unit_test_results=test_results,
             repair_attempts=attempts,
-            repair_attempt_count=sum(
-                1 for attempt in attempts if attempt["type"] == "repair"
-            ),
+            repair_attempt_count=sum(1 for attempt in attempts if attempt["type"] == "repair"),
             max_iterations=max_iterations,
             assumptions=assumptions,
             unresolved_issues=unresolved,
@@ -333,8 +315,7 @@ class ImplementationAuditReport:
         trigger = attempt.get("trigger_reason")
         if not trigger and failed_checks:
             trigger = "; ".join(
-                " ".join(str(part) for part in item.get("command", []))
-                for item in failed_checks
+                " ".join(str(part) for part in item.get("command", [])) for item in failed_checks
             )
         return {
             "attempt": attempt.get("attempt"),
@@ -376,9 +357,7 @@ class ImplementationAuditReport:
                 "offending_paths": [str(path) for path in offending_paths]
                 if isinstance(offending_paths, list)
                 else [],
-                "offending_items": [str(item) for item in items]
-                if isinstance(items, list)
-                else [],
+                "offending_items": [str(item) for item in items] if isinstance(items, list) else [],
             }
             if violation not in report:
                 report.append(violation)
