@@ -258,4 +258,4 @@ Run the summary even if pytest reports failures. Live Gemini execution requires 
 
 ### QA presentation documents
 
-Use [Definition of Done](docs/DEFINITION_OF_DONE.md), [Test Plan](docs/testing/builder-test-plan.md) and [Results Summary](docs/testing/RESULTS_SUMMARY.md). The summary includes metrics and retested defects. Supporting reports stay in qa-results/ and older documents in docs/testing/archive/. Updated QA slides are in docs/presentation/.
+Use [Definition of Done](docs/DEFINITION_OF_DONE.md), [Test Plan](docs/testing/builder-test-plan.md) and [Results Summary](docs/testing/RESULTS_SUMMARY.md). The summary includes metrics and retested defects. Supporting reports stay in qa-results/ and older documents in docs/testing/archive/.
