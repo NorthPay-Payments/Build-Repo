@@ -1,0 +1,70 @@
+{
+  "relevant_files": [
+    {
+      "path": "app.py",
+      "score": 100,
+      "symbols": [
+        "PaymentHandler",
+        "PaymentHandler._read_json",
+        "PaymentHandler._send_json",
+        "PaymentHandler.do_GET",
+        "PaymentHandler.do_POST",
+        "PaymentHandler.log_message",
+        "create_server"
+      ],
+      "imports": [
+        "http",
+        "json",
+        "math",
+        "re",
+        "urllib",
+        "uuid"
+      ],
+      "truncated": false
+    },
+    {
+      "path": "tests/test_api.py",
+      "score": 97,
+      "symbols": [
+        "PaymentApiTests",
+        "PaymentApiTests.request",
+        "PaymentApiTests.setUp",
+        "PaymentApiTests.setUpClass",
+        "PaymentApiTests.tearDownClass",
+        "PaymentApiTests.test_capture_is_not_repeatable",
+        "PaymentApiTests.test_create_retrieve_and_capture_payment",
+        "PaymentApiTests.test_invalid_payment_is_rejected",
+        "PaymentApiTests.test_missing_payment_returns_not_found",
+        "PaymentApiTests.test_unknown_route_returns_not_found"
+      ],
+      "imports": [
+        "app",
+        "http",
+        "json",
+        "threading",
+        "unittest"
+      ],
+      "truncated": false
+    },
+    {
+      "path": "README.md",
+      "score": 29,
+      "symbols": [],
+      "imports": [],
+      "truncated": false
+    }
+  ],
+  "project_conventions": [
+    {
+      "path": "README.md",
+      "score": 29,
+      "symbols": [],
+      "imports": [],
+      "truncated": false
+    }
+  ],
+  "dependencies": [],
+  "assumptions": [],
+  "missing_information": [],
+  "constraint_conflicts": []
+}

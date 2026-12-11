@@ -1,0 +1,61 @@
+diff --git a/app.py b/app.py
+index be0f7574cc304d39a89143fded9538d291b4c585..8363a579a7e7ffe342077e68191191a57f63e27e 100644
+--- a/app.py
++++ b/app.py
+@@ -10,6 +10,7 @@ class PaymentHandler(BaseHTTPRequestHandler):
+     payments = {}
+     payment_path = re.compile(r"^/payments/([^/]+)$")
+     capture_path = re.compile(r"^/payments/([^/]+)/capture$")
++    refund_path = re.compile(r"^/payments/([^/]+)/refunds$")
+ 
+     def _send_json(self, status, payload):
+         body = json.dumps(payload).encode("utf-8")
+@@ -52,9 +53,41 @@ class PaymentHandler(BaseHTTPRequestHandler):
+                 self._send_json(409, {"error": "payment already captured"})
+             else:
+                 payment["status"] = "captured"
++                payment["refunded_amount"] = 0.0
+                 self._send_json(200, payment)
+             return
+ 
++        refund_match = self.refund_path.fullmatch(path)
++        if refund_match:
++            payment = self.payments.get(refund_match.group(1))
++            if payment is None:
++                self._send_json(404, {"error": "payment not found"})
++                return
++            if payment.get("status") != "captured":
++                self._send_json(409, {"error": "payment not captured"})
++                return
++
++            payload = self._read_json()
++            if payload is None:
++                return
++            amount = payload.get("amount")
++            try:
++                numeric_amount = float(amount)
++            except (TypeError, ValueError, OverflowError):
++                numeric_amount = float("nan")
++
++            if not isinstance(amount, (int, float)) or isinstance(amount, bool) or not math.isfinite(numeric_amount) or numeric_amount <= 0:
++                self._send_json(400, {"error": "invalid amount"})
++                return
++
++            if payment["refunded_amount"] + numeric_amount > payment["amount"] + 1e-9:
++                self._send_json(422, {"error": "refund exceeds available balance"})
++                return
++
++            payment["refunded_amount"] += numeric_amount
++            self._send_json(201, {"amount": numeric_amount, "payment_id": payment["id"]})
++            return
++
+         if path != "/payments":
+             self._send_json(404, {"error": "not found"})
+             return
+@@ -116,4 +149,4 @@ if __name__ == "__main__":
+     except KeyboardInterrupt:
+         pass
+     finally:
+-        server.server_close()
++        server.server_close()
+\ No newline at end of file

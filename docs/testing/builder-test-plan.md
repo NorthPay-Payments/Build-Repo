@@ -1,5 +1,9 @@
 # Build team acceptance-test plan
 
+<!-- NP101-LIVE-QA-UPDATE -->
+> **Latest NP-101 update:** Selina's live gemini-3.1-flash-lite run on the real API passed 13/13 checks, with 0 repairs. Bundle and patch verification passed; no shared repository was modified. See [np101-live-results.md](np101-live-results.md). Earlier statements below that actual API evidence was missing describe the earlier snapshot and are superseded for this local task. Default B13 replay configuration and integrated Governance approval/evaluation remain separate.
+<!-- END-NP101-LIVE-QA-UPDATE -->
+
 Purpose: verify the Builder Agent's behavior. This is the Build team's QA work, not the implementation of Team 3's Tester Agent. Developers own their unit tests and lint configuration; QA verifies that the Builder executes the configured tools and handles their results.
 
 ## Requirements and cases

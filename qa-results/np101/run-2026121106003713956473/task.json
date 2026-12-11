@@ -1,0 +1,38 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-2026121106003713956473",
+  "task_id": "t-101",
+  "agent": "builder",
+  "type": "implement_task",
+  "inputs": {
+    "ticket_id": "NP-101",
+    "task_spec": {
+      "id": "QA-NP101-HTTP",
+      "title": "Add partial refund HTTP endpoint",
+      "description": "Implement POST /payments/{id}/refunds in app.py in the existing standard-library PaymentHandler API. Request JSON is {amount: number}. Keep existing create, GET and capture behavior. Only app.py may change; existing tests must remain unchanged. Record successful refunds per captured payment and enforce cumulative captured balance, including fractional money. No dependencies or other endpoints are needed. The next acceptance criteria are explicit local QA assumptions, not a claim that the Planner or Governance approved this task.",
+      "acceptance": [
+        "Successful positive partial or exact remaining-balance refund returns JSON and HTTP 201.",
+        "Refund exceeds captured amount minus successful earlier refunds: HTTP 422, with no state change.",
+        "Refund of unknown payment returns 404; uncaptured payment returns 409.",
+        "Zero, negative, boolean, string, null and non-finite amounts return 400 with no state change.",
+        "Capture 0.30; refund 0.10 then 0.20 succeeds; any further positive refund is rejected.",
+        "Preserve existing payment behavior and test assertions; implement only app.py."
+      ]
+    },
+    "repo_ref": {
+      "branch": "qa/np101-2026121106003713956473",
+      "base": "5ab3bdd8569751e7fdd7a4d26365cf36f73460a3"
+    }
+  },
+  "constraints": {
+    "max_iterations": 3,
+    "no_new_dependencies": true,
+    "allowed_paths": [
+      "app.py"
+    ]
+  },
+  "budget": {
+    "max_tokens": 30000,
+    "max_seconds": 240
+  }
+}
