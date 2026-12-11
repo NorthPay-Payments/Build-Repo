@@ -6,7 +6,18 @@ Assignment basis: Quality Lead responsibilities (page 4), Builder charter (page 
 
 ## Definition of Ready
 
-A task is ready when its acceptance criteria and edge cases are clear, the approved task and trusted approval record are available, and the schema, repository baseline, branch, allowed paths, dependency policy, tools and test data are identified. Clarify missing or conflicting requirements before implementation. Synthetic approvals used in QA authorize local testing only.
+A story is ready to enter a sprint when:
+
+- It follows the user-story format and meets INVEST.
+- Its acceptance criteria are clear and testable.
+- Cross-team dependencies are identified and mocked or scheduled.
+- Its story-point estimate is agreed by the team.
+
+Before Builder execution, the approved task, trusted approval record,
+repository baseline, branch, allowed paths, dependency policy, tools,
+and test data must also be available. Clarify missing or conflicting
+requirements before implementation. Synthetic approvals used in QA
+authorize local testing only.
 
 ## Definition of Done
 
