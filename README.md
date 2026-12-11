@@ -2,10 +2,10 @@
 
 NorthPay Builder Agent is Team 2's (Velocity Raptors) contract-first, mock-first implementation for turning an approved Builder task into a tested, committed feature branch in an isolated local Git sandbox.
 
-The project is built around **Contract v1.0**:
+The project is built around **Contract v0.1**:
 
-- Task envelopes are validated against `schemas/task-envelope-v1.0.json`.
-- Result envelopes are validated against `schemas/result-envelope-v1.0.json`.
+- Task envelopes are validated against `schemas/task-envelope-v0.1.json`.
+- Result envelopes are validated against `schemas/result-envelope-v0.1.json`.
 - `builder_agent.contracts` is the JSON adapter boundary and converts validated envelopes into internal dataclasses.
 - The CLI and tests use deterministic mock behavior with no model or network calls by default.
 
@@ -19,7 +19,7 @@ Given a task envelope and a local repository, the Builder Agent:
 4. Applies whole-file edits (skipping unchanged files and enforcing pre-write scope/dependency checks) and runs configured lint, format, and test commands (`project_tools.py`).
 5. Enforces branch, `allowed_paths`, dependency, existing-test integrity, secret, final-diff, and budget guardrails (`guardrails.py`).
 6. Commits the verified change to the task branch and exports Git bundle, patch, check, context, implementation-report, and audit-report artifacts (`audit_report.py`).
-7. Returns a structured Contract v1.0 `ResultEnvelope`.
+7. Returns a structured Contract v0.1 `ResultEnvelope`.
 
 The implementation never merges into `main` and never pushes to a remote. Check commands run with an allowlisted environment, a temporary home directory, and no Git remote configured in the clone. This prevents inherited environment credentials and accidental Git pushes; it is not an operating-system or network sandbox, so untrusted commands still require external isolation to prevent access to other files or network services.
 
@@ -134,7 +134,7 @@ The `fixtures/` directory contains examples for valid tasks, invalid inputs, rep
 
 ### Task envelope
 
-`schemas/task-envelope-v1.0.json` defines the task sent to the Builder, including:
+`schemas/task-envelope-v0.1.json` defines the task sent to the Builder, including:
 
 - Contract, run, task, agent, and task type identifiers
 - Task specification, ticket ID, repository reference, and optional `repair_context`
@@ -146,7 +146,7 @@ Human approval and trusted repository configuration are required; ticket text al
 
 ### Result envelope
 
-`schemas/result-envelope-v1.0.json` defines the result returned to the Orchestrator, including:
+`schemas/result-envelope-v0.1.json` defines the result returned to the Orchestrator, including:
 
 - Contract, run, task, agent, and status
 - Branch and commit outputs
@@ -181,7 +181,7 @@ Human Gate 2 merge approval and independent Team 3 Tester verification remain se
 
 ```text
 src/builder_agent/  Builder implementation and CLI (11 modules)
-schemas/            Contract v1.0 JSON Schemas
+schemas/            Contract v0.1 JSON Schemas
 tests/contract/     Envelope contract tests
 tests/unit/         Unit tests (guardrails, sandbox, file edits, repair loop, audit)
 tests/integration/  End-to-end sandbox integration tests
@@ -194,7 +194,7 @@ qa-results/         Recorded test and acceptance metrics
 Source modules (`src/builder_agent/`):
 
 - `cli.py` — command-line entry point and Orchestrator config loader
-- `contracts.py` — Contract v1.0 JSON Schema validation and dataclass conversion
+- `contracts.py` — Contract v0.1 JSON Schema validation and dataclass conversion
 - `approval.py` — trusted Gate 1 `ApprovalContext` validation
 - `agent.py` — implementation loop, failure attribution, and repair coordination
 - `repository_inspector.py` — read-only repository layout, symbol, and dependency scanner
