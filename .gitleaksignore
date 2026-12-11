@@ -2,3 +2,7 @@ cbbfa5aaf3b327806500b11f34567046f925b3a0:tests/unit/test_guardrails.py:stripe-ac
 
 # Intentional dummy credential in the secret-detection test.
 3ff4ef027f5109d32ade6d32056b6071c7beb018:tests/unit/test_diff_validation.py:stripe-access-token:159
+# Verified public Git revision or source-file checksum.
+c22e963e405eed1d5e0edd978f36010ec143d20f:qa-results/np101/run-2026121106003713956473/run.json:generic-api-key:5
+# Verified public Git revision or source-file checksum.
+c22e963e405eed1d5e0edd978f36010ec143d20f:qa-results/np101/run-2026121106003713956473/run.json:generic-api-key:26
