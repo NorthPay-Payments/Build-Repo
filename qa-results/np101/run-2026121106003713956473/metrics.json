@@ -1,0 +1,19 @@
+{
+  "total_test_instances": 13,
+  "executed": 13,
+  "passed": 13,
+  "failed": 0,
+  "error": 0,
+  "blocked/not-run": 0,
+  "pass_rate_among_executed_percent": 100.0,
+  "execution_rate_percent": 100.0,
+  "summed_test_seconds": 1.049,
+  "scope": "One live NP-101 implementation on the real Target-Repo under local QA assumptions; eight HTTP acceptance cases plus five existing API tests. Not integrated approvals or statistical model-quality success rate.",
+  "builder_run_id": "run-2026121106003713956473",
+  "model": "gemini-3.1-flash-lite",
+  "builder_metrics": {
+    "iterations": 0,
+    "tokens": 5861,
+    "seconds": 11.948
+  }
+}

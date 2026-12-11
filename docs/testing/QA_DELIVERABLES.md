@@ -1,5 +1,9 @@
 # Quality Lead handoff — Builder team
 
+<!-- NP101-LIVE-QA-UPDATE -->
+> **Latest NP-101 update:** Selina's live gemini-3.1-flash-lite run on the real API passed 13/13 checks, with 0 repairs. Bundle and patch verification passed; no shared repository was modified. See [np101-live-results.md](np101-live-results.md). Earlier statements below that actual API evidence was missing describe the earlier snapshot and are superseded for this local task. Default B13 replay configuration and integrated Governance approval/evaluation remain separate.
+<!-- END-NP101-LIVE-QA-UPDATE -->
+
 This index distinguishes prepared QA assets, executed evidence and remaining cross-team proof. It is not a declaration that the entire NorthPay system is Done. Assignment basis: Quality Lead role (page 4), Builder charter (page 5), contract (page 7), quality/test strategy (page 8), and integrated evaluation (page 13).
 
 | Deliverable | Where | Status |

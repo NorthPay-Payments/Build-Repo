@@ -1,0 +1,12 @@
+{
+  "human_plan_approval": {
+    "approved": true,
+    "approved_by": "local-qa-test-harness-synthetic-approval",
+    "approved_at": "2026-12-11T06:00:40.345383+00:00",
+    "plan_id": "isolated-qa-np101",
+    "approved_ticket_ids": [
+      "NP-101"
+    ]
+  },
+  "approved_dependencies": []
+}
