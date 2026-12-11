@@ -10,7 +10,7 @@ flowchart LR
         direction TB
         C1["1. Contract, CLI and Approval Gate<br>Validate Task/Result envelopes, enforce<br>Gate 1 plan and dependency approvals"]
         C2["2. Read-Only Inspection and Context<br>Scan repo conventions and assemble<br>bounded, allowed-path prompt context"]
-        C3["3. Runtime Loop and Code Generation<br>Synthesize patches, triage baseline vs.<br>regression failures, retry up to cap"]
+        C3["3. Runtime Loop and Code Generation<br>Synthesize file edits, triage baseline vs.<br>regression failures, retry up to cap"]
         C4["4. Sandboxed Execution and Diff Gate<br>Isolated Git worktree, tool discovery,<br>lint/test runs, final diff validation"]
         C5["5. Deterministic Guardrails<br>Allowed paths, branch protection, dep<br>manifests/installs, test integrity, secrets"]
         C6["6. Audit Reporting and Artifacts<br>Emit JSON/Markdown audit reports,<br>diff summaries, and check artifacts"]
