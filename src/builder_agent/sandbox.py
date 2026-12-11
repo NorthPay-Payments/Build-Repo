@@ -23,6 +23,7 @@ from builder_agent.guardrails import (
     normalize_approved_dependencies,
     validate_allowed_path_patterns,
 )
+from builder_agent.llm_client import FileEdit
 
 
 @dataclass(frozen=True)
@@ -261,6 +262,95 @@ class LocalSandbox:
             self._check_patch_dependency_changes(patch)
             self._git("apply", "--whitespace=nowarn", "-", input_text=patch)
             self._planned_paths.update(self._patch_paths(patch))
+
+    @staticmethod
+    def _normalize_edit_path(raw_path: str) -> str:
+        if not isinstance(raw_path, str) or not raw_path.strip() or "\x00" in raw_path:
+            raise ValueError("Edit path must be a non-empty string without null bytes.")
+        normalized = raw_path.strip().replace("\\", "/")
+        if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized):
+            raise ValueError("Edit path must be repository-relative.")
+        parts = [part for part in normalized.split("/") if part not in {"", "."}]
+        if not parts or ".." in parts:
+            raise ValueError("Edit path must not traverse outside the repository.")
+        return "/".join(parts)
+
+    def apply_file_edits(self, edits: Sequence[FileEdit]) -> None:
+        if not edits:
+            return
+        self._verify_task_branch()
+        if self.worktree is None or self._environment is None:
+            raise RuntimeError("Sandbox has not been initialized.")
+        root = self.worktree.resolve()
+        normalized_edits: list[tuple[str, str, str | None]] = []
+        for edit in edits:
+            if edit.action not in {"write", "delete"}:
+                raise ValueError(f"Unsupported file edit action: {edit.action}")
+            if edit.action == "write" and not isinstance(edit.content, str):
+                raise ValueError(f"Write edit for {edit.path} must include string content.")
+            try:
+                normalized_path = self._normalize_edit_path(edit.path)
+            except ValueError as error:
+                raise GuardrailViolation(
+                    f"Unsafe file edit path: {edit.path}",
+                    code="GUARDRAIL_PATH_VIOLATION",
+                    unauthorized_paths=(str(edit.path),),
+                    allowed_paths=self.allowed_paths or (),
+                ) from error
+            normalized_edits.append((normalized_path, edit.action, edit.content))
+
+        candidate_paths = [path for path, _, _ in normalized_edits]
+        if self.allowed_paths is not None:
+            check_allowed_paths(
+                candidate_paths,
+                self.allowed_paths,
+                root=str(self.worktree),
+            )
+
+        for normalized_path, _, _ in normalized_edits:
+            target = root / normalized_path
+            if target.is_symlink() or any(
+                parent.is_symlink()
+                for parent in target.parents
+                if parent != root and root in parent.parents
+            ):
+                raise GuardrailViolation(
+                    f"Refusing to modify symlink path {normalized_path}.",
+                    code="GUARDRAIL_PATH_VIOLATION",
+                    unauthorized_paths=(normalized_path,),
+                    allowed_paths=self.allowed_paths or (),
+                )
+
+        dependency_targets = {
+            path for path in candidate_paths if classify_dependency_file(path) is not None
+        }
+        if dependency_targets:
+            dependency_changes: dict[str, tuple[str, str]] = {}
+            for path in sorted(dependency_targets):
+                target = root / path
+                before_text = target.read_text(encoding="utf-8") if target.is_file() else ""
+                after_text = before_text
+                for edit_path, action, content in normalized_edits:
+                    if edit_path == path:
+                        after_text = "" if action == "delete" else (content or "")
+                dependency_changes[path] = (before_text, after_text)
+            check_dependency_changes(
+                dependency_changes,
+                self.no_new_dependencies,
+                self.approved_dependencies,
+            )
+
+        for normalized_path, action, content in normalized_edits:
+            target = root / normalized_path
+            if action == "delete":
+                if target.is_symlink() or target.is_file():
+                    target.unlink()
+                elif target.exists():
+                    raise ValueError(f"Refusing to delete non-file path: {normalized_path}")
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content or "", encoding="utf-8")
+            self._planned_paths.add(normalized_path)
 
     def _check_patch_dependency_changes(self, patch: str) -> None:
         paths = self._patch_paths(patch)
