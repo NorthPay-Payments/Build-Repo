@@ -1,6 +1,6 @@
 # Builder QA results
 
-Tested Builder code: `14bce2fc5eac80e9328a097616287fae63ab37ec`. Selina executed the fresh live runs on this branch; the assistant independently checked their saved JSON, acceptance XML, results and matching source hashes. The assistant executed the local regression. Later documentation-only commits do not represent new implementation tests.
+Tested Builder code: `14bce2fc5eac80e9328a097616287fae63ab37ec`. Executed the fresh live runs on this branch; the assistant independently checked their saved JSON, acceptance XML, results and matching source hashes. The assistant executed the local regression. Later documentation-only commits do not represent new implementation tests.
 
 | Population | Passed | Failed/errors | Skipped | Interpretation |
 | --- | --- | --- | --- | --- |
