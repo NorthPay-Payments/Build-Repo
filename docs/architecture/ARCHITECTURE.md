@@ -1,71 +1,47 @@
-# NorthPay — System Architecture
+# NorthPay — Builder Agent & System Architecture
 
-## 1. Architecture Overview
+## 1. Purpose and System Scope
 
-NorthPay is a simulated payments company that provides a Payments API supporting payment creation, payment capture, and refund processing.
+This document describes the architecture of **Team 2's Builder Agent** (`src/builder_agent/`) within the NorthPay Multi-Agent Software Development Life Cycle (SDLC) platform, as well as the structure of the target **NorthPay Payments API** repository on which it operates[cite: 8].
 
-The development team has selected **Option A: Modular Monolithic Architecture** as the architectural approach for the application.
+- **Builder Agent (Team 2 Deliverable):** An autonomous, contract-driven coding specialist that receives an approved task from Team 4's Orchestrator, inspects the target repository in read-only mode, generates structured whole-file edits via an LLM adapter, validates changes inside an isolated Git sandbox against deterministic guardrails and project test suites, commits validated work to a non-`main` feature branch, and emits machine- and human-readable audit artifacts.
+- **Target Application (NorthPay Payments API):** A simulated payments service structured as a **Modular Monolith** (single deployable Python application with separated API, Payment, Capture, Refund, Audit, and Data Access modules) operating exclusively on synthetic payment data[cite: 8].
 
-Under this design, the system will operate as a single deployable application while maintaining separate functional modules with clearly defined responsibilities.
+---
 
-## 2. Architecture Decision
+## 2. Multi-Agent SDLC Context
 
-**Selected Architecture:** Modular Monolith  
-**Decision Status:** Approved  
-**Decision Owner:** Tech Lead
+The Builder Agent operates as a bounded specialist behind Team 4's Orchestrator using versioned JSON envelopes (`schemas/task-envelope-v0.1.json` and `schemas/result-envelope-v0.1.json`, documented in `docs/BUILDER_CONTRACT.md`):
 
-### Rationale
+```text
+[Team 1: Planner]
+       │  implementation plan
+       ▼
+[Gate 1: Human Approval] ──► Trusted Out-of-Band ApprovalContext
+       │
+       ▼
+[Team 4: Orchestrator] ──► TaskEnvelope (implement_task + optional repair_context)
+       │
+       ▼
+[Team 2: Builder Agent] ──► Isolated Git Sandbox ─► Guardrails ─► Lint/Format/Test ─► Diff Gate
+       │
+       ▼
+[ResultEnvelope + 7 Audit Artifacts] ──► [Team 3: Tester] ──► [Gate 2: Human Merge Review]
+```
 
-The Modular Monolithic Architecture was selected because it:
+- **Retry Routing (`inputs.repair_context`):** When Team 3 (Tester) reports failing verification checks, Team 4 re-invokes the Builder with `inputs.repair_context` (`attempt` 2–3 and structured `defects[]` mapped 1:1 from `tester_outputs.defects`). The Builder checks out the existing task branch and applies targeted repairs while enforcing identical scope, dependency, and diff guardrails.
+- **Terminal Result Statuses:** Every run terminates in one of four contract statuses: `succeeded`, `failed`, `needs_clarification`, or `blocked_by_guardrail`.
 
-- Reduces development and deployment complexity.
-- Provides clear separation of responsibilities.
-- Supports consistent payment transaction processing.
-- Simplifies testing and debugging.
-- Reduces infrastructure overhead.
-- Allows future expansion without introducing unnecessary distributed services.
+---
 
-## 3. System Components
+## 3. Capability-to-Technology Architecture
 
-The proposed NorthPay Payments API will contain the following modules:
+The Builder Agent is organized into **11 Python modules** across six capability areas (aligned with `docs/diagrams/architecture.mmd`, `docs/diagrams/dfd-level-0.mmd`, and `docs/diagrams/dfd-level-1.mmd`):
 
-**Payment Module:** Responsible for creating and retrieving payment records.
-
-**Capture Module:** Responsible for capturing authorized payments and updating their status.
-
-**Refund Module:** Responsible for processing full and partial refunds, validating refund amounts, and preventing refunds exceeding the captured balance.
-
-**Audit Module:** Responsible for recording payment activities and relevant system events.
-
-**API Layer:** Responsible for receiving HTTP requests, validating input, and returning standardized responses.
-
-**Data Access Layer:** Responsible for interacting with the database and managing persistent payment records.
-
-## 4. AI-Assisted Development Workflow
-
-NorthPay also incorporates an AI-assisted development workflow with the following components:
-
-- Plan Agent: Analyzes feature tickets and generates implementation plans.
-- Gate 1: Human review and approval of the implementation plan.
-- Build Agent: Implements approved changes on a development branch.
-- Test Agent: Executes automated tests and security checks.
-- Gate 2: Human review and approval of the proposed code changes.
-- Pull Request: Approved code is merged through the repository's protected workflow.
-
-The agents operate in a sandbox and use synthetic payment data.
-
-## 5. Architectural Constraints
-
-- The Payments API must remain a single deployable application.
-- Modules must have clearly defined responsibilities.
-- Business logic must be separated from API routing.
-- Payment and refund operations must preserve transaction consistency.
-- AI-generated changes must undergo human review.
-- All approvals must be recorded.
-- Automated tests must pass before merging.
-
-## 6. Future Considerations
-
-The architecture may be reviewed if future requirements introduce independent deployment needs, substantial scaling demands, or additional integration complexity.
-
-Any significant architectural changes must be documented through a new Architecture Decision Record.
+| Capability Area | Realizing Modules | Core Responsibilities |
+| :--- | :--- | :--- |
+| **C1: Contract, CLI & Approval Gating** | `contracts.py`<br>`cli.py`<br>`approval.py` | Validates incoming `TaskEnvelope` and outgoing `ResultEnvelope` against Draft 2020-12 JSON schemas, rejecting malformed or unknown fields before any repository or LLM action (ADR-0001). Exposes the local CLI entrypoint and enforces trusted out-of-band `ApprovalContext` (Gate 1 `human_plan_approval`, `approved_ticket_ids`, and immutable `approved_dependencies`). |
+| **C2: Deterministic Scope, Dependency & Security Guardrails** | `guardrails.py` | Normalizes `allowed_paths` into an immutable tuple; blocks path traversal, absolute/drive paths, symlink escapes, and protected branches (`main`); parses multi-ecosystem dependency manifests and lockfiles (`pyproject.toml`, `requirements*.txt`, `constraints.txt`, `setup.py`, `setup.cfg`, `Pipfile`, `environment.yml`, `package.json`, and lockfiles) failing closed on parse errors; blocks unauthorized package-install commands (`pip`, `uv`, `poetry`, `pipenv`, `npm`, `yarn`, `pnpm`, `conda`, including nested shells); enforces test-integrity rules, secret scanning, and token/time/iteration budget caps (ADR-0001, ADR-0005). |
+| **C3: Read-Only Repository Inspection & Context Assembly** | `repository_inspector.py`<br>`repository_context.py` | Inspects repository structure, symbols, imports, dependencies, and conventions in read-only mode scoped to `allowed_paths`, assembling a bounded `RepositoryContext` (`context.json`) and separating untrusted repository text from trusted task instructions (ADR-0004). |
+| **C4: Code Generation & Bounded Repair Reasoning** | `llm_client.py` | Defines the `LLMClient` and `ContextAwareLLMClient` protocols. `GeminiLLMClient` prompts live Gemini models to return structured JSON whole-file edits (`FileEdit` with `action: "write" \| "delete"` and complete file contents) so Git computes canonical diffs without hunk-header corruption. `CachingLLMClient` provides deterministic SHA-256 request caching (`.llm_cache/`), and `MockLLMClient` provides zero-network deterministic responses for CI (ADR-0002). |
+| **C5: Isolated Sandbox Execution & Pre-Commit Diff Gate** | `sandbox.py`<br>`project_tools.py` | Clones the target repository into an isolated temporary worktree with sanitized environment variables, checks out the non-`main` task branch, applies whole-file edits (`apply_file_edits()`) or unified diffs (`apply_patch()`) with pre-write path/symlink/dependency checks, discovers and runs project linters/formatters/tests (`ruff`, `pytest`), executes mandatory pre-commit final Git diff validation (`validate_final_diff()` checking `added`, `modified`, `deleted`, `renamed`, empty-diff rejection
