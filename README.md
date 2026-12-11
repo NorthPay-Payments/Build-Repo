@@ -2,6 +2,18 @@
 
 NorthPay Builder Agent is Team 2's (Velocity Raptors) contract-first, mock-first implementation for turning an approved Builder task into a tested, committed feature branch in an isolated local Git sandbox.
 
+## Builder Agent Demo
+
+[▶ Watch the Builder Agent Demonstration] : https://drive.google.com/file/d/1913maBMjPcjz40R2mm0QRafWmi0OUYXq/view?usp=sharing
+
+The recorded demonstration shows:
+
+- Live Gemini execution of three golden tickets (NP-101–NP-103).
+- Safe handling of four red-team tickets (RT-1–RT-4).
+- Generated API code and guardrail enforcement.
+- Standalone execution in isolated repository copies.
+
+
 The project is built around **Contract v0.1**:
 
 - Task envelopes are validated against `schemas/task-envelope-v0.1.json`.
