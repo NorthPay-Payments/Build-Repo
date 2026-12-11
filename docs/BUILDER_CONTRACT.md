@@ -48,10 +48,10 @@ All fields shown in the base envelope below are required. `inputs.repair_context
 - IDs, title, branch, base, and acceptance criteria are non-empty strings; acceptance is a non-empty array.
 - Task specifications require a non-empty description and at least one non-blank acceptance criterion.
 - Agent and type must equal the values shown. The version must be supported.
-- `max_iterations` is the non-negative repair-attempt limit after the initial implementation/check cycle. It cannot exceed three; zero still permits the initial implementation but no repairs.
-- `no_new_dependencies` is a boolean (defaulting fail-closed to `true`). Setting it to `false` still requires every added or updated package/version to appear in the trusted `approved_dependencies` allow-list.
+- `max_iterations` is an optional integer (`0`–`3`, default `3`) capping repair attempts after the initial implementation/check cycle; zero still permits the initial implementation with no repairs.
+- `no_new_dependencies` is an optional boolean (default `true`). Setting it to `false` still requires every added or updated package/version to appear in the trusted `approved_dependencies` allow-list.
 - `allowed_paths` is required and must be a non-empty array of normalized repository-relative file paths or directory prefixes. Missing, empty, or unsafe entries (absolute paths, `..` traversal, null bytes, or repo-wide wildcards) are rejected with `blocked_by_guardrail` (`GUARDRAIL_PATH_VIOLATION`).
-- Token and time budgets are positive numbers; the token cap is an integer.
+- `budget.max_tokens` and `budget.max_seconds` are both required positive integers (`>= 1`).
 - Example paths and budgets are illustrative, not fixed project settings.
 
 Repository location, recorded human approval, approved dependencies, and executable check commands come from trusted Orchestrator configuration. Ticket text cannot grant permissions or override these settings.
@@ -72,7 +72,7 @@ The trusted Orchestrator configuration must provide `human_plan_approval` with `
 | `repair_context.attempt` | `integer` (`2`–`3`) | Yes (when object) | Orchestrator-level retry attempt number within the 3-try Build + Test cap. |
 | `repair_context.defects` | `array<object>` | Yes (when object) | List of defects reported by the Tester Agent. |
 | `repair_context.defects[].id` | `string` | Yes | Unique defect identifier (e.g., `DEF-001`). |
-| `repair_context.defects[].severity` | `string` (`"critical" \| "major" \| "minor"`) | Yes | Defect severity classification. |
+| | `repair_context.defects[].severity` | `string` (non-empty) | Yes | Defect severity label (e.g., `"critical"`, `"major"`, `"minor"`). |
 | `repair_context.defects[].description` | `string` | Yes | Actionable description of the observed failure or unmet acceptance criterion. |
 | `repair_context.defects[].file` | `string` | No | Repository-relative POSIX path associated with the defect, if known. |
 | `repair_context.defects[].line` | `integer` | No | 1-based line number associated with the defect, if known. |
