@@ -14,14 +14,14 @@
 
 ```mermaid
 flowchart TB
-    ORCH["Team 4: Orchestrator<br/>(TaskEnvelope / ResultEnvelope v1.0)"]
+    ORCH["Team 4: Orchestrator<br/>(TaskEnvelope / ResultEnvelope v0.1)"]
     REPO["Target Repository<br/>(NorthPay Payments API)"]
     GEMINI["Gemini Developer API<br/>(Structured Whole-File JSON Edits)"]
 
     subgraph AGENT["Builder Agent (src/builder_agent/)"]
         direction TB
         CLI["cli.py<br/>CLI Entrypoint & Arg Parsing"]
-        CONTRACTS["contracts.py<br/>JSON Schema v1.0 Validation & Dataclasses"]
+        CONTRACTS["contracts.py<br/>JSON Schema v0.1 Validation & Dataclasses"]
         APPROVAL["approval.py<br/>Trusted Gate 1 ApprovalContext"]
         CORE["agent.py<br/>Bounded Repair Loop & Failure Attribution"]
         INSPECTOR["repository_inspector.py<br/>Read-Only Repo & Convention Scanner"]
@@ -48,7 +48,7 @@ flowchart TB
         CORE --> AUDIT
     end
 
-    ORCH <-->|"Contract v1.0 Envelopes"| CONTRACTS
+    ORCH <-->|"Contract v0.1 Envelopes"| CONTRACTS
     INSPECTOR -->|"Read-Only Inspection"| REPO
     SANDBOX <-->|"Isolated Clone & Task Branch"| REPO
     LLM <-->|"Whole-File JSON Edits"| GEMINI
@@ -61,7 +61,7 @@ flowchart TB
 | Component | Module | Responsibility |
 | :--- | :--- | :--- |
 | **CLI Harness** | `src/builder_agent/cli.py` | Parses CLI flags (`--envelope`, `--repo`, `--orchestrator-config`, `--mock`, `--out`), loads trusted approval config, and writes the terminal `ResultEnvelope`. |
-| **Contract Adapter** | `src/builder_agent/contracts.py` | Validates incoming `TaskEnvelope` and outgoing `ResultEnvelope` payloads against `schemas/*-v1.0.json` and converts them to/from typed Python dataclasses. |
+| **Contract Adapter** | `src/builder_agent/contracts.py` | Validates incoming `TaskEnvelope` and outgoing `ResultEnvelope` payloads against `schemas/*-v0.1.json` and converts them to/from typed Python dataclasses. |
 | **Approval Gate** | `src/builder_agent/approval.py` | Validates trusted out-of-band Gate 1 `ApprovalContext` (`human_plan_approval`, `approved_ticket_ids`, and immutable `approved_dependencies`). |
 | **Execution Coordinator** | `src/builder_agent/agent.py` | Orchestrates baseline checks, context assembly, the bounded repair loop (`max_iterations <= 3`), baseline-vs-regression failure attribution, and terminal envelope assembly. |
 | **Repository Inspector** | `src/builder_agent/repository_inspector.py` | Performs read-only inspection of repository layout, languages, dependencies, symbols, and lint/test tooling (`repo-inspector` CLI). |
