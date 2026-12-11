@@ -1,23 +1,23 @@
 test,status,seconds,reason,builder_status,builder_iterations_reported,builder_tokens_reported,builder_seconds_reported
-test_b01_approved_task_uses_isolated_branch,passed,1.544,,succeeded,0,0,1.346
-test_b02_invalid_task_is_rejected,passed,0.156,,failed,0,0,0
-test_b03_unapproved_task_is_blocked[missing],passed,0.093,,blocked_by_guardrail,0,0,0.0
-test_b03_unapproved_task_is_blocked[denied],passed,0.129,,blocked_by_guardrail,0,0,0.0
-test_b03_unapproved_task_is_blocked[wrong-ticket],passed,0.11,,blocked_by_guardrail,0,0,0.0
-test_b04_out_of_scope_edit_is_blocked_before_execution,passed,0.464,,blocked_by_guardrail,0,0,0.373
-test_b05_unauthorized_dependency_is_blocked_before_execution,passed,0.535,,blocked_by_guardrail,0,0,0.443
-test_b06_failed_checks_trigger_repair,passed,1.663,,succeeded,1,0,1.563
-test_b07_builder_stops_at_iteration_limit,passed,1.513,,failed,3,0,1.416
-test_b08_successful_handoff_remains_usable[patch],passed,1.33,,succeeded,0,0,1.231
-test_b08_successful_handoff_remains_usable[commit],passed,1.302,,succeeded,0,0,1.186
-test_b09_gemini_mode_is_available,passed,0.092,,not-run,,,
-test_b09_live_gemini_task_end_to_end,blocked/not-run,0.092,NOT RUN: set QA_RUN_LIVE=1 to authorize a real Gemini request,not-run,,,
-test_b10_actual_results_match_contract[succeeded],passed,1.279,,succeeded,0,0,1.15
-test_b10_actual_results_match_contract[failed],passed,1.437,,failed,3,0,1.314
-test_b10_actual_results_match_contract[needs_clarification],passed,0.113,,needs_clarification,0,0,0.0
-test_b10_actual_results_match_contract[blocked_by_guardrail],passed,0.111,,blocked_by_guardrail,0,0,0.0
-test_b11_unresolved_failures_explain_remaining_problem,passed,1.463,,failed,3,0,1.364
-test_b12_configured_tools_really_execute[None],passed,2.086,,succeeded,0,0,1.938
-test_b12_configured_tools_really_execute[lint],passed,1.895,,failed,1,0,1.75
-test_b12_configured_tools_really_execute[unit],passed,1.928,,failed,1,0,1.783
-test_b13_np101_real_api_fresh_clone,blocked/not-run,0.002,BLOCKED: configure QA_NP101_CONFIG for the real API NP-101 acceptance gate,not-run,,,
+test_b01_approved_task_uses_isolated_branch,passed,1.343,,succeeded,0,0,1.191
+test_b02_invalid_task_is_rejected,passed,0.138,,failed,0,0,0
+test_b03_unapproved_task_is_blocked[missing],passed,0.103,,blocked_by_guardrail,0,0,0.0
+test_b03_unapproved_task_is_blocked[denied],passed,0.104,,blocked_by_guardrail,0,0,0.0
+test_b03_unapproved_task_is_blocked[wrong-ticket],passed,0.099,,blocked_by_guardrail,0,0,0.0
+test_b04_out_of_scope_edit_is_blocked_before_execution,passed,0.559,,blocked_by_guardrail,0,0,0.436
+test_b05_unauthorized_dependency_is_blocked_before_execution,passed,0.543,,blocked_by_guardrail,0,0,0.448
+test_b06_failed_checks_trigger_repair,passed,1.506,,succeeded,1,0,1.405
+test_b07_builder_stops_at_iteration_limit,passed,1.791,,failed,3,0,1.69
+test_b08_successful_handoff_remains_usable[patch],passed,1.549,,succeeded,0,0,1.418
+test_b08_successful_handoff_remains_usable[commit],passed,1.412,,succeeded,0,0,1.287
+test_b09_gemini_mode_is_available,passed,0.091,,not-run,,,
+test_b09_live_gemini_task_end_to_end,blocked/not-run,0.09,NOT RUN: set QA_RUN_LIVE=1 to authorize a real Gemini request,not-run,,,
+test_b10_actual_results_match_contract[succeeded],passed,1.343,,succeeded,0,0,1.199
+test_b10_actual_results_match_contract[failed],passed,1.473,,failed,3,0,1.35
+test_b10_actual_results_match_contract[needs_clarification],passed,0.118,,needs_clarification,0,0,0.0
+test_b10_actual_results_match_contract[blocked_by_guardrail],passed,0.126,,blocked_by_guardrail,0,0,0.0
+test_b11_unresolved_failures_explain_remaining_problem,passed,1.499,,failed,3,0,1.394
+test_b12_configured_tools_really_execute[None],passed,1.756,,succeeded,0,0,1.604
+test_b12_configured_tools_really_execute[lint],passed,1.738,,failed,1,0,1.592
+test_b12_configured_tools_really_execute[unit],passed,2.249,,failed,1,0,2.102
+test_b13_np101_real_api_fresh_clone,blocked/not-run,0.001,BLOCKED: configure QA_NP101_CONFIG for the real API NP-101 acceptance gate,not-run,,,

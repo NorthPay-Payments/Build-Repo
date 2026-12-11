@@ -17,3 +17,17 @@ The summary script computes these from pytest JUnit XML; it does not call Gemini
 See RESULTS_SUMMARY.md and qa-results/ for the current measured counts. Earlier reports are historical; do not mix results from different source/test versions.
 
 The default suite does not measure full ticket success, code coverage, red-team catch rate, live model accuracy or cost. The integrated system's evaluation numbers require its own golden/red-team runs. Do not substitute this acceptance-instance pass rate for those assignment-wide metrics.
+
+## Current measured snapshot
+
+| Population | Instances | Executed | Passed | Failed/errors | Skipped | Execution rate | Pass rate among executed |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Merged-main default full regression | 160 | 158 | 158 | 0 | 2 | 98.75% | 100% |
+| Acceptance subset | 22 | 20 | 20 | 0 | 2 | 90.91% | 100% |
+| Separate pre-merge live synthetic case | 1 | 1 | 1 | 0 | 0 | 100% | 100% of one case |
+
+B09b is skipped by default but passed in Selina's separately enabled live run; B13 needs actual API assets. Do not add the subset counts to the full-suite counts. Do not call 100% acceptance-instance pass rate a golden-ticket success rate.
+
+Live XML records 881 model tokens and zero repairs for one task. Builder time is 3.62s, JUnit case time 4.505s and console wall time 5.52s. Each metric has its own boundary; no cost estimate or population latency conclusion is claimed. Model name comes from Selina's execution command, since the XML does not encode it.
+
+The reportable unresolved system metrics are actual NP-101–NP-103 end-to-end success, guardrail catch/false-positive rate on shared red-team tickets, human interventions and cost/latency across comparable runs. Obtain these from Governance's evaluation harness; local pytest totals do not supply them. The older failing snapshots establish development history but use different test populations, so they are not a controlled sprint-to-sprint quality comparison.

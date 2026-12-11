@@ -15,4 +15,10 @@ Local verification now has no failing tests. This does not assert security compl
 
 The earlier B04/B05/B08 production defects no longer reproduce on the reviewed agent. Acceptance tests retain their expectations. Test logs distinguish baseline failures from final implementation results. Repair-count assertions match current initial-attempt-plus-repairs semantics.
 
-Still pending: opted-in Gemini run, actual API NP-101 AC, independently evidenced golden runs and full-history Gitleaks verification. A task naming an unchanged out-of-scope file currently triggers context clarification; this parser behavior remains unchanged. A passing synthetic refund-helper integration test does not prove a complete refund HTTP endpoint or cumulative-refund accounting.
+B09b live synthetic execution passed in Selina's separate run. The merged-main GitHub test and Gitleaks jobs passed (run 48716996430). Still pending: actual API NP-101 acceptance assets and independently evidenced golden runs; these are not inferred from synthetic tests. A task naming an unchanged out-of-scope file currently triggers context clarification; this parser behavior remains unchanged. A passing synthetic refund-helper integration test does not prove a complete refund HTTP endpoint or cumulative-refund accounting.
+
+## Closure evidence and remaining limitations
+
+The merged-main default regression has 158 passed and 2 opt-in skips. Earlier scope/dependency/handoff failures are closed for the exercised cases; corrected fixture/wiring cases now execute and pass. The initial Gitleaks failure was intentional fake Stripe-format test data; the exception is limited to the exact historical finding. No general scan disablement or real-key exception was introduced.
+
+Open integration evidence: Tester/Governance golden-ticket artifacts, matching schema-version agreement, actual API endpoint acceptance, and recorded review/approval evidence. The repository still labels the implementation Contract v0.1; confirm this agrees with Governance's frozen interface before claiming assignment-wide contract completion. No version is changed by this QA audit.
