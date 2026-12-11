@@ -30,6 +30,6 @@
   },
   "budget": {
     "max_tokens": 25000,
-    "max_seconds": 120.5
+    "max_seconds": 120
   }
 }

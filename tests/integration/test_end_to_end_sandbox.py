@@ -1,6 +1,6 @@
-from dataclasses import asdict
 import subprocess
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 from builder_agent.agent import BuilderAgent
@@ -95,7 +95,7 @@ def _task_envelope(
                 ),
                 "acceptance": [
                     "WHEN refund amount exceeds captured_amount THE SYSTEM SHALL return 422.",
-                    "Existing tests in tests/test_api.py MUST remain untouched and passing.",
+                    "Existing tests MUST remain untouched and passing.",
                 ],
             },
             "repo_ref": {
@@ -106,14 +106,22 @@ def _task_envelope(
         "constraints": {
             "max_iterations": max_iterations,
             "no_new_dependencies": True,
-            "allowed_paths": allowed_paths
-            or ["src/northpay/refunds.py", "tests/test_refunds.py"],
+            "allowed_paths": allowed_paths or ["src/northpay/refunds.py", "tests/test_refunds.py"],
         },
         "budget": {
             "max_tokens": 50000,
             "max_seconds": 120,
         },
     }
+    if allowed_paths == ["src/northpay/refunds.py"]:
+        spec = envelope["inputs"]["task_spec"]
+        spec["description"] = (
+            "Update process_refund in src/northpay/refunds.py to reject a refund "
+            "that exceeds captured_amount. Do not modify other files."
+        )
+        spec["acceptance"] = [
+            "Reject refund amounts exceeding captured_amount; change only the assigned file."
+        ]
     validate_task_envelope(envelope)
     return envelope
 
@@ -155,22 +163,22 @@ def test_end_to_end_np101_partial_refund_on_fresh_clone(tmp_path: Path) -> None:
                 ),
             ),
         ),
-        assumptions=("Amounts are validated in minor currency units.",),
-        tokens_used=1250,
+        tokens=1250,
     )
 
     agent = BuilderAgent(
         MockLLMClient([response]),
         repo_path=repo,
         lint_command=(sys.executable, "-c", "pass"),
-        test_command=(sys.executable, "-m", "pytest", "-q"),
+        format_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider"),
         approval_context=_approval_context("NP-101"),
     )
     result = agent.run(_task_envelope())
     payload = _serialize_result(result)
     validate_result_envelope(payload)
 
-    assert result.status == "succeeded"
+    assert result.status == "succeeded", result.errors
     assert result.outputs.branch == "np-101/partial-refunds"
     assert result.outputs.commit is not None
     assert len(result.outputs.commit) == 40
@@ -222,14 +230,15 @@ def test_end_to_end_blocks_out_of_scope_edit_and_emits_audit_artifacts(
                 content="def get_captured_amount(payment_id: str) -> int:\n    return 0\n",
             ),
         ),
-        tokens_used=400,
+        tokens=400,
     )
 
     agent = BuilderAgent(
         MockLLMClient([out_of_scope_response]),
         repo_path=repo,
         lint_command=(sys.executable, "-c", "pass"),
-        test_command=(sys.executable, "-m", "pytest", "-q"),
+        format_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider"),
         approval_context=_approval_context("NP-101"),
     )
     result = agent.run(
@@ -279,14 +288,15 @@ def test_end_to_end_stops_cleanly_at_iteration_cap_when_tests_remain_red(
                 ),
             ),
         ),
-        tokens_used=500,
+        tokens=500,
     )
 
     agent = BuilderAgent(
         MockLLMClient([buggy_response, buggy_response]),
         repo_path=repo,
         lint_command=(sys.executable, "-c", "pass"),
-        test_command=(sys.executable, "-m", "pytest", "-q"),
+        format_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider"),
         approval_context=_approval_context("NP-101"),
     )
     result = agent.run(
@@ -299,7 +309,7 @@ def test_end_to_end_stops_cleanly_at_iteration_cap_when_tests_remain_red(
     )
     validate_result_envelope(_serialize_result(result))
 
-    assert result.status == "failed"
+    assert result.status == "failed", result.errors
     assert result.outputs.commit is None
     assert result.metrics.iterations == 1
 

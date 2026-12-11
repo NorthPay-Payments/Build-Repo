@@ -283,7 +283,7 @@ def test_dependency_policy_allows_non_dependency_pyproject_edits_and_fails_close
     before = (
         '[project]\ndependencies = ["pydantic>=2"]\n'
         '[dependency-groups]\ntest = [{include-group = "lint"}]\n'
-        '[tool.ruff]\nline-length = 88\n'
+        "[tool.ruff]\nline-length = 88\n"
     )
     after = before.replace("line-length = 88", "line-length = 100")
     check_dependency_changes({"pyproject.toml": (before, after)}, no_new_dependencies=True)

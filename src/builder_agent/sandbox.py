@@ -732,9 +732,7 @@ class LocalSandbox:
             raise RuntimeError("Sandbox starting HEAD has not been recorded.")
         # Porcelain status includes staged, unstaged, and untracked workspace changes.
         self._git("status", "--porcelain=v1", "--untracked-files=all")
-        raw_status = self._git(
-            "diff", "--name-status", "-z", "--find-renames", self.starting_head
-        )
+        raw_status = self._git("diff", "--name-status", "-z", "--find-renames", self.starting_head)
         added: set[str] = set()
         modified: set[str] = set()
         deleted: set[str] = set()
@@ -834,10 +832,7 @@ class LocalSandbox:
         self._verify_task_branch()
         added, modified, deleted, renamed = self._diff_inventory()
         all_paths = sorted(
-            set(added)
-            | set(modified)
-            | set(deleted)
-            | {path for pair in renamed for path in pair}
+            set(added) | set(modified) | set(deleted) | {path for pair in renamed for path in pair}
         )
         if not all_paths:
             raise GuardrailViolation(
@@ -874,10 +869,7 @@ class LocalSandbox:
         # Re-read the index after staging so the exported patch is exactly what Git commits.
         added, modified, deleted, renamed = self._diff_inventory()
         all_paths = sorted(
-            set(added)
-            | set(modified)
-            | set(deleted)
-            | {path for pair in renamed for path in pair}
+            set(added) | set(modified) | set(deleted) | {path for pair in renamed for path in pair}
         )
         if self.allowed_paths is not None:
             check_allowed_paths(all_paths, self.allowed_paths, root=str(self.worktree))
@@ -895,7 +887,9 @@ class LocalSandbox:
                 f"{', '.join(unexpected)}.",
                 code="GUARDRAIL_UNRELATED_CHANGE",
                 unauthorized_paths=unexpected,
-                details={"reason": "staged paths were not part of an accepted implementation patch"},
+                details={
+                    "reason": "staged paths were not part of an accepted implementation patch"
+                },
             )
 
         stats = self._numstat()
@@ -904,8 +898,7 @@ class LocalSandbox:
             for path in sorted(set(added) | set(modified) | set(deleted))
         ]
         files.extend(
-            DiffFileStat(destination, *stats.get(destination, (0, 0)))
-            for _, destination in renamed
+            DiffFileStat(destination, *stats.get(destination, (0, 0))) for _, destination in renamed
         )
         files.sort(key=lambda item: item.path)
         changed_count = len(added) + len(modified) + len(deleted) + len(renamed)
@@ -916,10 +909,7 @@ class LocalSandbox:
             f"{deletions} deletion(s)(-)"
         )
         key_paths = sorted(
-            set(added)
-            | set(modified)
-            | set(deleted)
-            | {destination for _, destination in renamed}
+            set(added) | set(modified) | set(deleted) | {destination for _, destination in renamed}
         )
         if key_paths:
             summary += "; changed: " + ", ".join(key_paths)

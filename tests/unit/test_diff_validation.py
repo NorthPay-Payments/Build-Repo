@@ -54,9 +54,7 @@ def test_final_diff_inventory_and_summary_include_all_change_types(tmp_path):
         (worktree / "deleted.py").unlink()
         (worktree / "added.py").write_text("added = True\n", encoding="utf-8")
         _git(worktree, "mv", "old.py", "new.py")
-        sandbox._planned_paths.update(
-            {"modified.py", "deleted.py", "added.py", "old.py", "new.py"}
-        )
+        sandbox._planned_paths.update({"modified.py", "deleted.py", "added.py", "old.py", "new.py"})
 
         diff = sandbox.validate_final_diff()
 

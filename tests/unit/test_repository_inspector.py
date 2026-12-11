@@ -15,7 +15,7 @@ def _repository(root: Path) -> Path:
     (root / "pyproject.toml").write_text(
         '[project]\nname = "sample"\ndependencies = ["fastapi>=0.1", "pydantic>=2"]\n'
         '[project.optional-dependencies]\ndev = ["pytest>=8", "ruff>=0.5"]\n'
-        '[tool.ruff]\nline-length = 100\n',
+        "[tool.ruff]\nline-length = 100\n",
         encoding="utf-8",
     )
     (root / "src" / "sample" / "app.py").write_text("app = None\n", encoding="utf-8")

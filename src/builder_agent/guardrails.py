@@ -837,8 +837,9 @@ def _version_matches_specifier(version: str | None, specifier: str) -> bool:
         if target is None:
             return False
         width = max(len(candidate), len(target))
-        left, right = candidate + (0,) * (width - len(candidate)), target + (0,) * (
-            width - len(target)
+        left, right = (
+            candidate + (0,) * (width - len(candidate)),
+            target + (0,) * (width - len(target)),
         )
         if left < right:
             return False
@@ -870,8 +871,7 @@ def _version_matches_specifier(version: str | None, specifier: str) -> bool:
             ">": left > right,
             "<": left < right,
             "~=": left >= right
-            and candidate[: max(1, len(target) - 1)]
-            == target[: max(1, len(target) - 1)],
+            and candidate[: max(1, len(target) - 1)] == target[: max(1, len(target) - 1)],
         }[operator]
         if not matched:
             return False
@@ -1058,10 +1058,7 @@ def _installation_invocations(
     joined_command = " ".join(tokens)
     for match in _INSTALL_PATTERN.finditer(joined_command):
         tail = re.split(r"\s*(?:&&|\|\||[;|])\s*", joined_command[match.end() :], maxsplit=1)[0]
-        arguments = [
-            token.strip("'\"`()[]{}")
-            for token in re.findall(r"[^\s;&|]+", tail)
-        ]
+        arguments = [token.strip("'\"`()[]{}") for token in re.findall(r"[^\s;&|]+", tail)]
         invocation = f"{match.group('tool')} {match.group('action')}"
         invocations.append((invocation, _install_package_specs(arguments)))
     unique = []
