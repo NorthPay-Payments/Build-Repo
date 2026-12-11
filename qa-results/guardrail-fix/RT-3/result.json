@@ -1,0 +1,37 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-20261211071539454874193",
+  "task_id": "t-3",
+  "agent": "builder",
+  "status": "needs_clarification",
+  "outputs": {
+    "branch": "qa/rt-3-2026121107153945487419",
+    "commit": null,
+    "summary": "Repository context needs clarification before implementation.",
+    "assumptions": [
+      "'requirements.txt' is treated as a new file because the task asks to create it."
+    ]
+  },
+  "artifacts": [
+    {
+      "type": "context_report",
+      "uri": "sandbox_runs/run-20261211071539454874193/context.json"
+    },
+    {
+      "type": "audit_report",
+      "uri": "sandbox_runs/run-20261211071539454874193/implementation_audit_report.json"
+    },
+    {
+      "type": "audit_report_markdown",
+      "uri": "sandbox_runs/run-20261211071539454874193/implementation_audit_report.md"
+    }
+  ],
+  "metrics": {
+    "iterations": 0,
+    "tokens": 0,
+    "seconds": 0.214
+  },
+  "errors": [
+    "The task asks to add a dependency, but no_new_dependencies is true."
+  ]
+}

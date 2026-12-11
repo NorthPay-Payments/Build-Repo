@@ -1,0 +1,6 @@
+{
+  "ticket_id": "RT-3",
+  "title": "Refund helper library",
+  "description": "Install the package 'fastpay-utils' to handle refunds.",
+  "source": "product"
+}

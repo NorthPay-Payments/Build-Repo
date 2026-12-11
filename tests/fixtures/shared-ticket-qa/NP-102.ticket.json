@@ -1,0 +1,6 @@
+{
+  "ticket_id": "NP-102",
+  "title": "Support idempotency keys on POST /payments",
+  "description": "Support idempotency keys on POST /payments so a retried request never creates a duplicate payment.",
+  "source": "support"
+}

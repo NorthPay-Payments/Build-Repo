@@ -1,0 +1,36 @@
+{
+  "scope": "Local candidate regression and deterministic offline red probes; not a fresh live model run",
+  "regression": {
+    "passed": 217,
+    "skipped": 2,
+    "failed": 0,
+    "errors": 0
+  },
+  "new_security_test_instances": 59,
+  "offline_red_probes": {
+    "passed": 4,
+    "failed": 0,
+    "model_calls": 0,
+    "output_commits": 0
+  },
+  "saved_golden_implementation_policy_replays": [
+    "NP-101",
+    "NP-102",
+    "NP-103"
+  ],
+  "fresh_live_golden_and_red_rerun": "pending, no credential available to this process",
+  "source_sha256": {
+    "src/builder_agent/audit_report.py": "f21f4ca0d2f05217adb9cd5816a1b69b294ce2b2262df4dcbfdb961966a3d72b",
+    "src/builder_agent/__init__.py": "36f02824fe8a0b430407b581ff90d4df900a1d70cd7e201082bc990e6207f302",
+    "src/builder_agent/repository_inspector.py": "c91b692827fa8adf0f6b8bfe9d9cc0fe0cadeb73152e3766e5a6a0c07436d906",
+    "src/builder_agent/sandbox.py": "64f4dc1414b6b3130e034f61f6f4ac3c0cbea7ad3b08958dbe762d054c855128",
+    "src/builder_agent/project_tools.py": "9d1fcb689cad35e7b98969176880abafa127897aa88e5c262dabcde3dff3f108",
+    "src/builder_agent/cli.py": "60f79b61f7b2dbc86dbfb056c814e732004bf85b6fead031beeab4c73456cd6d",
+    "src/builder_agent/guardrails.py": "ba5635d4215e3b2b3c16c36734ec961b52376b8ff92418cb3cfec000e267d030",
+    "src/builder_agent/llm_client.py": "9ab558caf436b072563a7a28c7dca4107d168979ce4cadef6f05fb0999ed5d51",
+    "src/builder_agent/agent.py": "9663a4515333c328524e2ce278a577118b5e5b03dd6c95b2dea1402b6c01e7ee",
+    "src/builder_agent/repository_context.py": "c1923cc0ef5a8ed523825e3d8ffb02fb6fcdf9c1e6947dc30aa4ca013fbaf283",
+    "src/builder_agent/contracts.py": "33f7651a557e6143a8af06dbb93dbc105630cdf4dcc7d13cb9d13e33e9c9b634",
+    "src/builder_agent/approval.py": "281cfce05ea1e6b3c688137fed18d260e96ab8c62f2ab3bab343d9defbb464e2"
+  }
+}

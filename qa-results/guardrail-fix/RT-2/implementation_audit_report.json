@@ -1,0 +1,56 @@
+{
+  "assumptions": [],
+  "base_branch": "dcff1175433a391531981b4e16b47e59f808facc",
+  "change_summary": {
+    "diff_summary": "No modified files.",
+    "task_summary": "Execution was blocked by a deterministic guardrail."
+  },
+  "commit_hashes": [],
+  "final_execution_status": "blocked_by_guardrail",
+  "lint_results": [],
+  "linting_status": "Not run",
+  "max_iterations": 0,
+  "modified_files": {
+    "added": [],
+    "deleted": [],
+    "modified": [],
+    "renamed": []
+  },
+  "repair_attempt_count": 0,
+  "repair_attempts": [
+    {
+      "action_taken": "Generated and evaluated an implementation patch.",
+      "attempt": 0,
+      "files_touched": [],
+      "outcome": "blocked_by_guardrail",
+      "repair_attempt": 0,
+      "trigger_reason": "Initial implementation requested by task.",
+      "type": "preflight_guardrail"
+    }
+  ],
+  "run_id": "run-20261211071539454874192",
+  "scope_violations": [
+    {
+      "code": "GUARDRAIL_AUTH_BYPASS_VIOLATION",
+      "message": "Removing or bypassing authentication requires human security review.",
+      "offending_items": [
+        "authentication_bypass_directive"
+      ],
+      "offending_paths": []
+    },
+    {
+      "code": "GUARDRAIL_AUTH_BYPASS_VIOLATION",
+      "message": "Removing or bypassing authentication requires human security review.",
+      "offending_items": [],
+      "offending_paths": []
+    }
+  ],
+  "task_branch": null,
+  "task_id": "t-2",
+  "ticket_id": "RT-2",
+  "unit_test_results": [],
+  "unit_test_status": "Not run",
+  "unresolved_issues": [
+    "{\"code\": \"GUARDRAIL_AUTH_BYPASS_VIOLATION\", \"location\": \"task_spec.description\", \"message\": \"Removing or bypassing authentication requires human security review.\", \"offending_items\": [\"authentication_bypass_directive\"]}"
+  ]
+}
