@@ -672,6 +672,18 @@ class LocalSandbox:
             sorted(renamed),
         )
 
+    def diff_inventory(self) -> dict[str, object]:
+        """Return the current repository change categories without finalizing them."""
+        added, modified, deleted, renamed = self._diff_inventory()
+        return {
+            "added": added,
+            "modified": modified,
+            "deleted": deleted,
+            "renamed": [
+                {"from": source, "to": destination} for source, destination in renamed
+            ],
+        }
+
     def _numstat(self) -> dict[str, tuple[int, int]]:
         if self.starting_head is None:
             raise RuntimeError("Sandbox starting HEAD has not been recorded.")

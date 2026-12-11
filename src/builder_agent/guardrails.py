@@ -36,7 +36,11 @@ class GuardrailViolation(RuntimeError):
 def check_target_branch(branch: str) -> None:
     """Reject direct changes targeting protected default branches."""
     if branch.strip().lower() in {"main", "master"}:
-        raise GuardrailViolation(f"Direct work on protected branch '{branch}' is forbidden.")
+        raise GuardrailViolation(
+            f"Direct work on protected branch '{branch}' is forbidden.",
+            code="GUARDRAIL_BRANCH_VIOLATION",
+            details={"branch": branch},
+        )
 
 
 def _normalize_repository_path(raw_path: str, *, is_pattern: bool = False) -> str:
@@ -1122,7 +1126,12 @@ def check_secrets(contents: str | Mapping[str, str]) -> None:
     for path, content in sources:
         for pattern in _SECRET_PATTERNS:
             if pattern.search(content):
-                raise GuardrailViolation(f"Potential secret detected in {path}.")
+                raise GuardrailViolation(
+                    f"Potential secret detected in {path}.",
+                    code="GUARDRAIL_SECRET_VIOLATION",
+                    unauthorized_paths=(path,),
+                    details={"offending_paths": [path]},
+                )
 
 
 def check_budget(
@@ -1135,8 +1144,20 @@ def check_budget(
 ) -> None:
     """Stop agent work as soon as any configured execution cap is exceeded."""
     if tokens > max_tokens:
-        raise GuardrailViolation(f"Token budget exceeded: {tokens} > {max_tokens}.")
+        raise GuardrailViolation(
+            f"Token budget exceeded: {tokens} > {max_tokens}.",
+            code="GUARDRAIL_BUDGET_VIOLATION",
+            details={"tokens": tokens, "max_tokens": max_tokens},
+        )
     if seconds > max_seconds:
-        raise GuardrailViolation(f"Time budget exceeded: {seconds:.2f} > {max_seconds} seconds.")
+        raise GuardrailViolation(
+            f"Time budget exceeded: {seconds:.2f} > {max_seconds} seconds.",
+            code="GUARDRAIL_BUDGET_VIOLATION",
+            details={"seconds": seconds, "max_seconds": max_seconds},
+        )
     if iterations > max_iterations:
-        raise GuardrailViolation(f"Iteration budget exceeded: {iterations} > {max_iterations}.")
+        raise GuardrailViolation(
+            f"Iteration budget exceeded: {iterations} > {max_iterations}.",
+            code="GUARDRAIL_BUDGET_VIOLATION",
+            details={"iterations": iterations, "max_iterations": max_iterations},
+        )

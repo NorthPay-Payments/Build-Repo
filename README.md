@@ -20,7 +20,7 @@ Given a task envelope and a local repository, the Builder Agent:
 4. Applies the patch and runs the configured lint and test commands.
 5. Enforces branch, allowed-path, dependency, secret, and budget guardrails.
 6. Commits the successful change to the task branch and exports a Git bundle,
-   patch, check, context, and implementation-report artifacts.
+   patch, check, context, implementation-report, and audit-report artifacts.
 7. Returns a structured Contract v1.0 result envelope.
 
 The implementation never merges into `main` and never pushes to a remote.
@@ -39,6 +39,10 @@ The successful result reports the task branch and full commit hash. Its
 `implementation_report` artifact lists changed files, per-file insertion and
 deletion counts, a diff summary, assumptions that need human review, and every
 lint, formatter, and test result with captured output across repair attempts.
+Every terminal result also persists JSON and Markdown `audit_report` artifacts
+under `sandbox_runs/<run_id>/`. They summarize the task, branch, commits, final
+diff inventory, verification and repair history, assumptions, unresolved issues,
+scope violations, and exact execution status.
 The agent also records a baseline run before generation to help distinguish
 pre-existing failures from regressions, and avoids retrying failures classified
 as unrelated. It records the initial implementation and each repair separately,

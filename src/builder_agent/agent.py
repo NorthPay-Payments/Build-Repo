@@ -6,10 +6,12 @@ import json
 import re
 import time
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from difflib import SequenceMatcher
 from pathlib import Path
 
 from builder_agent.approval import ApprovalContext, verify_task_approval
+from builder_agent.audit_report import AuditExecutionState, ImplementationAuditReport
 from builder_agent.contracts import (
     MAX_REPAIR_ATTEMPTS,
     Artifact,
@@ -60,6 +62,33 @@ class BuilderAgent:
             raise ValueError("Configured development-tool commands must not be empty.")
 
     def run(self, task_envelope: TaskEnvelope | Mapping) -> ResultEnvelope:
+        audit_state = AuditExecutionState()
+        result = self._run(task_envelope, audit_state)
+        report = ImplementationAuditReport.from_execution(task_envelope, result, audit_state)
+        report_directory = self.repo_path / "sandbox_runs" / report.run_id
+        report_directory.mkdir(parents=True, exist_ok=True)
+        json_path = report_directory / "implementation_audit_report.json"
+        markdown_path = report_directory / "implementation_audit_report.md"
+        json_path.write_text(report.to_json() + "\n", encoding="utf-8")
+        markdown_path.write_text(report.to_markdown(), encoding="utf-8")
+        artifacts = [
+            *result.artifacts,
+            Artifact(
+                type="audit_report",
+                uri=str(json_path.relative_to(self.repo_path)),
+            ),
+            Artifact(
+                type="audit_report_markdown",
+                uri=str(markdown_path.relative_to(self.repo_path)),
+            ),
+        ]
+        return replace(result, artifacts=artifacts)
+
+    def _run(
+        self,
+        task_envelope: TaskEnvelope | Mapping,
+        audit_state: AuditExecutionState,
+    ) -> ResultEnvelope:
         started = time.monotonic()
         try:
             task = (
@@ -95,15 +124,17 @@ class BuilderAgent:
             "run_id": task.run_id,
             "task_id": task.task_id,
         }
+        audit_state.task = task
+        audit_state.max_iterations = task.constraints.max_iterations
         repair_attempts = 0
         tokens = 0
         artifacts: list[Artifact] = []
         context_artifact: Artifact | None = None
         check_report_artifact: Artifact | None = None
         context_assumptions: list[str] = []
-        check_results: list[dict[str, object]] = []
+        check_results = audit_state.check_results
         failure_analysis: list[dict[str, object]] = []
-        attempt_history: list[dict[str, object]] = []
+        attempt_history = audit_state.attempts
         changed_files: list[dict[str, int | str]] = []
         diff_summary = "No modified files."
         validated_diff: DiffSummary | None = None
@@ -153,6 +184,9 @@ class BuilderAgent:
                 if self.test_command is None
                 else Path(self.test_command[0]).name
             )
+            audit_state.lint_command = lint_command
+            audit_state.format_command = format_command
+            audit_state.test_command = test_command
             check_budget(
                 tokens=0,
                 seconds=time.monotonic() - started,
@@ -184,6 +218,7 @@ class BuilderAgent:
                 no_new_dependencies=no_new_dependencies,
                 approved_dependencies=approved_dependencies,
             ) as sandbox:
+                audit_state.branch_started = True
                 if sandbox.worktree is None:
                     raise RuntimeError("Sandbox worktree was not initialized.")
                 repository_context = build_repository_context(sandbox.worktree, task)
@@ -274,6 +309,11 @@ class BuilderAgent:
                         "outcome": "in_progress",
                         "changed_paths": [],
                         "checks": [],
+                        "trigger_reason": (
+                            "Initial implementation requested by task."
+                            if attempt == 1
+                            else previous_output or "Repair requested after failed verification."
+                        ),
                     }
                     attempt_history.append(attempt_record)
                     if attempt > 1:
@@ -308,6 +348,8 @@ class BuilderAgent:
                     changes = sandbox.file_changes(paths)
                     attempt_record["changed_paths"] = paths
                     diff_summary, changed_files = self._summarize_changes(changes)
+                    audit_state.change_summary = diff_summary
+                    audit_state.diff_inventory = sandbox.diff_inventory()
                     check_allowed_paths(
                         paths,
                         allowed_paths,
@@ -325,6 +367,7 @@ class BuilderAgent:
                     check_secrets({path: current for path, (_, current) in changes.items()})
 
                     checks = sandbox.run_checks()
+                    audit_state.diff_inventory = sandbox.diff_inventory()
                     check_results.extend(
                         self._check_report_entries(
                             checks,
@@ -423,7 +466,18 @@ class BuilderAgent:
                     if all(result.passed for result in checks):
                         attempt_record["outcome"] = "succeeded"
                         validated_diff = sandbox.validate_final_diff()
+                        audit_state.validated_diff = validated_diff.to_dict()
+                        audit_state.diff_inventory = {
+                            "added": validated_diff.added,
+                            "modified": validated_diff.modified,
+                            "deleted": validated_diff.deleted,
+                            "renamed": [
+                                {"from": source, "to": destination}
+                                for source, destination in validated_diff.renamed
+                            ],
+                        }
                         diff_summary = validated_diff.summary
+                        audit_state.change_summary = diff_summary
                         changed_files = [
                             {
                                 "path": item.path,
@@ -534,6 +588,20 @@ class BuilderAgent:
                     metrics=self._metrics(repair_attempts, tokens, started),
                 )
         except GuardrailViolation as error:
+            audit_state.scope_violations.append(
+                {
+                    "code": error.code or "GUARDRAIL_VIOLATION",
+                    "message": str(error),
+                    "offending_paths": list(error.unauthorized_paths)
+                    or [
+                        str(path)
+                        for path in error.details.get(
+                            "paths", error.details.get("offending_paths", [])
+                        )
+                    ],
+                    "offending_items": self._guardrail_items(error.details),
+                }
+            )
             if attempt_history:
                 attempt_history[-1]["outcome"] = "blocked_by_guardrail"
                 attempt_history[-1]["reason"] = str(error)
@@ -542,6 +610,9 @@ class BuilderAgent:
                     "GUARDRAIL_DEPENDENCY_VIOLATION",
                     "GUARDRAIL_DIFF_VIOLATION",
                     "GUARDRAIL_UNRELATED_CHANGE",
+                    "GUARDRAIL_BRANCH_VIOLATION",
+                    "GUARDRAIL_SECRET_VIOLATION",
+                    "GUARDRAIL_BUDGET_VIOLATION",
                 }:
                     attempt_history[-1]["guardrail"] = {
                         "code": error.code,
@@ -665,6 +736,21 @@ class BuilderAgent:
                 errors=[str(error)],
                 metrics=self._metrics(repair_attempts, tokens, started),
             )
+
+    @staticmethod
+    def _guardrail_items(details: Mapping[str, object]) -> list[str]:
+        items = details.get(
+            "packages",
+            details.get(
+                "offending_items",
+                details.get("branch", details.get("install_command")),
+            ),
+        )
+        if items is None:
+            return []
+        if isinstance(items, (list, tuple, set, frozenset)):
+            return [str(item) for item in items]
+        return [str(items)]
 
     def _write_context_report(
         self,

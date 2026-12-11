@@ -8,7 +8,7 @@ import pytest
 
 from builder_agent.agent import BuilderAgent
 from builder_agent.approval import ApprovalContext
-from builder_agent.contracts import validate_task_envelope
+from builder_agent.contracts import serialize_result, validate_task_envelope
 from builder_agent.llm_client import GenerationResponse, MockLLMClient
 from builder_agent.sandbox import LocalSandbox
 
@@ -93,6 +93,17 @@ def _approval(
     )
 
 
+def _audit_report(repo: Path, result):
+    artifact = next(item for item in result.artifacts if item.type == "audit_report")
+    markdown_artifact = next(
+        item for item in result.artifacts if item.type == "audit_report_markdown"
+    )
+    return (
+        json.loads((repo / artifact.uri).read_text(encoding="utf-8")),
+        (repo / markdown_artifact.uri).read_text(encoding="utf-8"),
+    )
+
+
 def test_agent_repairs_failing_tests_and_succeeds(tmp_path, monkeypatch):
     repo = _repository(tmp_path)
     commit_messages = []
@@ -156,6 +167,26 @@ def test_agent_repairs_failing_tests_and_succeeds(tmp_path, monkeypatch):
     )
     assert implementation_report["validated_diff"]["modified"] == ["src/northpay/refunds.py"]
     assert implementation_report["validated_diff"]["total_files_changed"] == 1
+    audit, audit_markdown = _audit_report(repo, result)
+    assert audit["task_id"] == _task()["task_id"]
+    assert audit["run_id"] == _task()["run_id"]
+    assert audit["ticket_id"] == "NP-101"
+    assert audit["task_branch"] == result.outputs.branch
+    assert audit["base_branch"] == "main"
+    assert audit["commit_hashes"] == [result.outputs.commit]
+    assert audit["modified_files"]["modified"] == ["src/northpay/refunds.py"]
+    assert "src/northpay/refunds.py" in audit["change_summary"]["diff_summary"]
+    assert audit["linting_status"] == "Executed"
+    assert any(item["passed"] for item in audit["lint_results"])
+    assert audit["unit_test_status"] == "Executed"
+    assert any(item["passed"] for item in audit["unit_test_results"])
+    assert audit["repair_attempt_count"] == 1
+    assert audit["repair_attempts"][1]["type"] == "repair"
+    assert audit["assumptions"] == result.outputs.assumptions
+    assert audit["scope_violations"] == []
+    assert audit["final_execution_status"] == "succeeded"
+    assert "Final execution status" in audit_markdown
+    assert json.loads(serialize_result(result))["status"] == "succeeded"
     assert [(check["phase"], check["iteration"]) for check in implementation_report["checks"]] == [
         ("baseline", 0),
         ("baseline", 0),
@@ -240,6 +271,14 @@ def test_agent_stops_after_three_repair_attempts(tmp_path):
     assert len(report["unresolved_problems"]) == 1
     assert report["unresolved_problems"][0]["classification"] == ("pre_existing_task_related")
     assert "test_refund_boundaries" in report["unresolved_problems"][0]["root_cause"]
+    audit, _ = _audit_report(repo, result)
+    assert audit["commit_hashes"] == []
+    assert audit["repair_attempt_count"] == 3
+    assert audit["max_iterations"] == 3
+    assert len(audit["repair_attempts"]) == 4
+    assert any(not item["passed"] for item in audit["unit_test_results"])
+    assert audit["unresolved_issues"]
+    assert audit["final_execution_status"] == "failed"
 
 
 def test_agent_rejects_prevalidated_task_with_more_than_three_repairs(tmp_path):
@@ -492,6 +531,14 @@ def test_agent_blocks_disallowed_patch_before_applying_or_committing(tmp_path):
     )
     report = json.loads((repo / report_artifact.uri).read_text())
     assert report["attempts"][-1]["guardrail"]["unauthorized_paths"] == [".github/workflows/ci.yml"]
+    audit, _ = _audit_report(repo, result)
+    assert audit["commit_hashes"] == []
+    assert audit["final_execution_status"] == "blocked_by_guardrail"
+    assert any(
+        violation["code"] == "GUARDRAIL_PATH_VIOLATION"
+        and violation["offending_paths"] == [".github/workflows/ci.yml"]
+        for violation in audit["scope_violations"]
+    )
 
 
 def test_agent_rechecks_side_effect_paths_before_commit(tmp_path, monkeypatch):
@@ -732,6 +779,10 @@ def test_agent_reports_context_conflict_before_generation(tmp_path):
     )
     report = json.loads((repo / context_report.uri).read_text(encoding="utf-8"))
     assert "src/northpay/refunds.py" in {item["path"] for item in report["relevant_files"]}
+    audit, _ = _audit_report(repo, result)
+    assert audit["commit_hashes"] == []
+    assert audit["final_execution_status"] == "needs_clarification"
+    assert audit["unresolved_issues"]
 
 
 def test_agent_reports_missing_referenced_file_before_generation(tmp_path):
