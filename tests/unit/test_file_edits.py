@@ -61,9 +61,11 @@ class _FakeResponse:
 class _FakeModels:
     def __init__(self, text: str) -> None:
         self._text = text
+        self.last_contents: str | None = None
 
     def generate_content(self, *, model: str, contents: str) -> _FakeResponse:
-        del model, contents
+        del model
+        self.last_contents = contents
         return _FakeResponse(text=self._text, usage_metadata=_FakeUsage(total_token_count=42))
 
 
@@ -75,7 +77,7 @@ class _FakeClient:
         pass
 
 
-def _task() -> dict:
+def _task(allowed_paths: list[str] | None = None) -> dict:
     return {
         "contract_version": "0.1",
         "run_id": "run-101",
@@ -95,7 +97,7 @@ def _task() -> dict:
         "constraints": {
             "max_iterations": 2,
             "no_new_dependencies": True,
-            "allowed_paths": ["src/northpay/"],
+            "allowed_paths": allowed_paths or ["src/northpay/"],
         },
         "budget": {"max_tokens": 10000, "max_seconds": 60},
     }
@@ -121,10 +123,11 @@ def test_gemini_client_parses_fenced_whole_file_json():
         )
         + "\n```"
     )
+    fake_client = _FakeClient(payload)
     client = GeminiLLMClient(
         api_key="test-key",
         model="gemini-3.5-flash-lite",
-        client=_FakeClient(payload),
+        client=fake_client,
     )
     task = validate_task_envelope(_task())
 
@@ -140,6 +143,10 @@ def test_gemini_client_parses_fenced_whole_file_json():
         ),
         FileEdit(path="src/northpay/obsolete.py", content=None, action="delete"),
     )
+    assert fake_client.models.last_contents is not None
+    assert "Leave existing test files" in fake_client.models.last_contents
+    assert "new dedicated test file under tests/" in fake_client.models.last_contents
+    assert "do not return unchanged existing files" in fake_client.models.last_contents
 
 
 def test_caching_llm_client_round_trips_file_edits(tmp_path):
@@ -233,3 +240,54 @@ def test_sandbox_apply_file_edits_blocks_out_of_scope_and_dependencies_before_wr
             )
         assert dep_error.value.code == "GUARDRAIL_DEPENDENCY_VIOLATION"
         assert not (sandbox.worktree / "pyproject.toml").exists()
+
+
+def test_sandbox_apply_file_edits_skips_unchanged_and_trailing_newline_echoes(tmp_path):
+    repo = _repository(tmp_path / "source")
+    tests_dir = repo / "tests"
+    tests_dir.mkdir()
+    existing_test = "def test_health() -> None:\n    assert True\n"
+    (tests_dir / "test_api.py").write_text(existing_test, encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", "Add existing API test")
+
+    response = GenerationResponse(
+        tokens=30,
+        file_edits=(
+            FileEdit(
+                path="tests/test_api.py",
+                content=existing_test.rstrip("\n"),
+                action="write",
+            ),
+            FileEdit(
+                path="src/northpay/refunds.py",
+                content=(
+                    "def validate_refund(amount: int, original: int) -> bool:\n"
+                    "    return 0 < amount <= original\n"
+                ),
+                action="write",
+            ),
+        ),
+    )
+    approval = ApprovalContext(
+        approved=True,
+        approved_by="reviewer",
+        approved_at="2026-12-10T00:00:00Z",
+        plan_id="plan-1",
+        approved_ticket_ids=frozenset({"NP-101"}),
+    )
+    agent = BuilderAgent(
+        MockLLMClient([response]),
+        repo_path=repo,
+        lint_command=(sys.executable, "-c", "pass"),
+        test_command=(sys.executable, "-c", "pass"),
+        approval_context=approval,
+    )
+
+    result = agent.run(validate_task_envelope(_task(allowed_paths=["src/northpay/", "tests/"])))
+
+    assert result.status == "succeeded"
+    patch_artifact = next(item for item in result.artifacts if item.type == "patch")
+    patch_text = (repo / patch_artifact.uri).read_text(encoding="utf-8")
+    assert "diff --git a/src/northpay/refunds.py b/src/northpay/refunds.py" in patch_text
+    assert "tests/test_api.py" not in patch_text
