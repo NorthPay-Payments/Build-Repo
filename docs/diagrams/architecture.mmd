@@ -8,12 +8,12 @@ flowchart LR
     %% Left Column: Capability View
     subgraph CAP ["CAPABILITY (What the Build Agent Does)"]
         direction TB
-        C1["1. Contract and Interface<br>Validate Task/Result envelopes,<br>isolate contract schema changes"]
-        C2["2. Codebase Context and Prompting<br>Read allowed repo paths, merge<br>task_spec with Tester defects"]
-        C3["3. Code Generation and Repair Loop<br>Synthesize patches following repo<br>conventions; retry up to iteration cap"]
-        C4["4. Sandboxed Execution and Verification<br>Isolated workspace, feature branching,<br>automated linting and unit testing"]
-        C5["5. Guardrails and Policy Controls<br>Prompt-injection safety, allowed_paths,<br>no_new_dependencies, secret scan, budgets"]
-        C6["6. Run State and Observability<br>Track tokens/time/retries, surface Gate 2<br>assumptions, emit append-only audit logs"]
+        C1["1. Contract, CLI and Approval Gate<br>Validate Task/Result envelopes, enforce<br>Gate 1 plan and dependency approvals"]
+        C2["2. Read-Only Inspection and Context<br>Scan repo conventions and assemble<br>bounded, allowed-path prompt context"]
+        C3["3. Runtime Loop and Code Generation<br>Synthesize patches, triage baseline vs.<br>regression failures, retry up to cap"]
+        C4["4. Sandboxed Execution and Diff Gate<br>Isolated Git worktree, tool discovery,<br>lint/test runs, final diff validation"]
+        C5["5. Deterministic Guardrails<br>Allowed paths, branch protection, dep<br>manifests/installs, test integrity, secrets"]
+        C6["6. Audit Reporting and Artifacts<br>Emit JSON/Markdown audit reports,<br>diff summaries, and check artifacts"]
 
         C1 ~~~ C2
         C2 ~~~ C3
@@ -25,12 +25,12 @@ flowchart LR
     %% Right Column: Technology View
     subgraph TECH ["TECHNOLOGY (How Team 2 Builds It)"]
         direction TB
-        T1["contracts.py and cli.py<br>Python 3.11, Pydantic v2,<br>JSON Schema 2020-12, CLI / FastAPI"]
-        T2["agent.py (Context Builder)<br>Read-only git file reader,<br>structured prompt and defect merger"]
-        T3["llm_client.py<br>LLMClient protocol: Free-tier API /<br>Ollama, .llm_cache/, MockLLMClient"]
-        T4["sandbox.py<br>Docker / tempfile isolated clone,<br>git, ruff, pytest, patch.diff export"]
-        T5["guardrails.py<br>Deterministic path/branch/manifest rules,<br>regex + Gitleaks scan, budget cap"]
-        T6["State and Trace Store<br>In-memory budget and attempt tracker,<br>diff history, JSONL / OTel trace log"]
+        T1["contracts.py, cli.py, approval.py<br>Python 3.11, Pydantic v2, JSON Schema,<br>CLI harness, immutable ApprovalContext"]
+        T2["repository_inspector.py, repository_context.py<br>Read-only layout scanner and scoped<br>convention/defect context builder"]
+        T3["agent.py, llm_client.py<br>Bounded repair coordinator, LLMClient<br>protocol, .llm_cache/, MockLLMClient"]
+        T4["sandbox.py, project_tools.py<br>LocalSandbox Git worktree, ruff/pytest<br>discovery, DiffSummary, patch/bundle export"]
+        T5["guardrails.py<br>Path/symlink rules, tomllib/ast/json dep<br>parsers, install blocker, secret/budget caps"]
+        T6["audit_report.py<br>ImplementationAuditReport (JSON/MD),<br>AuditExecutionState, sandbox_runs/ artifacts"]
 
         T1 ~~~ T2
         T2 ~~~ T3
