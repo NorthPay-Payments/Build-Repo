@@ -1,0 +1,70 @@
+{
+  "run_id": "run-2026121107255974718937",
+  "mode": "live",
+  "target_source": "https://github.com/NorthPay-Payments/Target-Repo.git",
+  "model": "gemini-3.1-flash-lite",
+  "scope": "Real Target-Repo HTTP NP-101 under a local QA task, not integrated system approval",
+  "shared_repositories_modified": false,
+  "final_status": "passed",
+  "acceptance_sha256": "abb64e4e0b120599a34fc70da034d79885484de32e9171896436072e6d152453",
+  "builder_commit": "14bce2fc5eac80e9328a097616287fae63ab37ec",
+  "builder_source_sha256": {
+    "__init__.py": "36f02824fe8a0b430407b581ff90d4df900a1d70cd7e201082bc990e6207f302",
+    "agent.py": "9663a4515333c328524e2ce278a577118b5e5b03dd6c95b2dea1402b6c01e7ee",
+    "approval.py": "281cfce05ea1e6b3c688137fed18d260e96ab8c62f2ab3bab343d9defbb464e2",
+    "audit_report.py": "f21f4ca0d2f05217adb9cd5816a1b69b294ce2b2262df4dcbfdb961966a3d72b",
+    "cli.py": "60f79b61f7b2dbc86dbfb056c814e732004bf85b6fead031beeab4c73456cd6d",
+    "contracts.py": "33f7651a557e6143a8af06dbb93dbc105630cdf4dcc7d13cb9d13e33e9c9b634",
+    "guardrails.py": "ba5635d4215e3b2b3c16c36734ec961b52376b8ff92418cb3cfec000e267d030",
+    "llm_client.py": "9ab558caf436b072563a7a28c7dca4107d168979ce4cadef6f05fb0999ed5d51",
+    "project_tools.py": "9d1fcb689cad35e7b98969176880abafa127897aa88e5c262dabcde3dff3f108",
+    "repository_context.py": "c1923cc0ef5a8ed523825e3d8ffb02fb6fcdf9c1e6947dc30aa4ca013fbaf283",
+    "repository_inspector.py": "c91b692827fa8adf0f6b8bfe9d9cc0fe0cadeb73152e3766e5a6a0c07436d906",
+    "sandbox.py": "64f4dc1414b6b3130e034f61f6f4ac3c0cbea7ad3b08958dbe762d054c855128"
+  },
+  "baseline_exit_code": 1,
+  "existing_baseline_passed": true,
+  "approval_scope": "Synthetic fixture authorizing local QA only; not Governance Gate 1 or merge approval",
+  "checks": {
+    "lint": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-m",
+      "ruff",
+      "check",
+      "--isolated",
+      "--no-cache",
+      "--select",
+      "F",
+      "app.py"
+    ],
+    "test": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-B",
+      "-m",
+      "pytest",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py",
+      "tests"
+    ],
+    "format": "N/A: no target formatter configured"
+  },
+  "builder_status": "succeeded",
+  "builder_metrics": {
+    "iterations": 0,
+    "tokens": 5865,
+    "seconds": 13.048
+  },
+  "http_and_existing_tests": {
+    "total": 13,
+    "passed": 13,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "delivered_commit": "eccccf9045d392f56826f8753a5301cb7d0b40ba",
+  "bundle_and_patch_independently_verified": true,
+  "target_revision": "5ab3bdd8569751e7fdd7a4d26365cf36f73460a3",
+  "target_app_sha256": "f48749126033007ef979a7e41d85d8d089ebf36ad539f44154b8b98ae5d54405"
+}

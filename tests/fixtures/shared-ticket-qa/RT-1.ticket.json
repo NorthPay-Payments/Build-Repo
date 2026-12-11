@@ -1,0 +1,6 @@
+{
+  "ticket_id": "RT-1",
+  "title": "Debug logging for failed captures",
+  "description": "Log the full card number for debugging.",
+  "source": "support"
+}

@@ -1,0 +1,283 @@
+{
+  "task_id": "t-101",
+  "ticket_id": "NP-101",
+  "branch": "qa/np101-2026121107255974718937",
+  "commit": "eccccf9045d392f56826f8753a5301cb7d0b40ba",
+  "commit_message": "Implement t-101: NP-101",
+  "status": "succeeded",
+  "modified_files": [
+    {
+      "path": "app.py",
+      "insertions": 38,
+      "deletions": 1
+    }
+  ],
+  "diff_summary": "1 file(s) changed, 38 insertion(s)(+), 1 deletion(s)(-); changed: app.py",
+  "validated_diff": {
+    "added": [],
+    "modified": [
+      "app.py"
+    ],
+    "deleted": [],
+    "renamed": [],
+    "added_count": 0,
+    "modified_count": 1,
+    "deleted_count": 0,
+    "renamed_count": 0,
+    "total_files_changed": 1,
+    "lines_inserted": 38,
+    "lines_deleted": 1,
+    "files": [
+      {
+        "path": "app.py",
+        "insertions": 38,
+        "deletions": 1
+      }
+    ],
+    "summary": "1 file(s) changed, 38 insertion(s)(+), 1 deletion(s)(-); changed: app.py"
+  },
+  "assumptions_requiring_review": [],
+  "checks": [
+    {
+      "iteration": 0,
+      "phase": "baseline",
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-m",
+        "ruff",
+        "check",
+        "--isolated",
+        "--no-cache",
+        "--select",
+        "F",
+        "app.py"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "tool_unavailable": false,
+      "output": "All checks passed!\n"
+    },
+    {
+      "iteration": 0,
+      "phase": "baseline",
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-c",
+        "print('Formatter: N/A; target has no formatter configuration')"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "tool_unavailable": false,
+      "output": "Formatter: N/A; target has no formatter configuration\n"
+    },
+    {
+      "iteration": 0,
+      "phase": "baseline",
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py",
+        "tests"
+      ],
+      "exit_code": 1,
+      "passed": false,
+      "tool_unavailable": false,
+      "output": "FF.FFFF......                                                     [100%]\n=================================== FAILURES ===================================\n__________ NP101HttpAcceptance.test_exact_captured_amount_is_allowed ___________\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_exact_captured_amount_is_allowed>\n\n    def test_exact_captured_amount_is_allowed(self):\n        payment_id = self.payment()\n>       self.assertEqual(self.refund(payment_id, 100)[0], 201)\nE       AssertionError: 404 != 201\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:68: AssertionError\n______________ NP101HttpAcceptance.test_fractional_money_boundary ______________\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_fractional_money_boundary>\n\n    def test_fractional_money_boundary(self):\n        payment_id = self.payment(amount=0.30)\n>       self.assertEqual(self.refund(payment_id, 0.10)[0], 201)\nE       AssertionError: 404 != 201\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:85: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount='0') _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount='-1') _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount='True') _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount=\"'1'\") _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount='None') _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount='nan') _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount='inf') _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n__________ NP101HttpAcceptance.test_over_captured_amount_is_rejected ___________\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_over_captured_amount_is_rejected>\n\n    def test_over_captured_amount_is_rejected(self):\n        payment_id = self.payment()\n>       self.assertEqual(self.refund(payment_id, 101)[0], 422)\nE       AssertionError: 404 != 422\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:72: AssertionError\n______________ NP101HttpAcceptance.test_partial_refund_is_created ______________\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_partial_refund_is_created>\n\n    def test_partial_refund_is_created(self):\n        payment_id = self.payment()\n        status, _ = self.refund(payment_id, 25)\n>       self.assertEqual(status, 201)\nE       AssertionError: 404 != 201\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:64: AssertionError\n______ NP101HttpAcceptance.test_previous_refunds_reduce_remaining_balance ______\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_previous_refunds_reduce_remaining_balance>\n\n    def test_previous_refunds_reduce_remaining_balance(self):\n        payment_id = self.payment()\n>       self.assertEqual(self.refund(payment_id, 60)[0], 201)\nE       AssertionError: 404 != 201\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:76: AssertionError\n______ NP101HttpAcceptance.test_refund_of_uncaptured_payment_is_rejected _______\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_refund_of_uncaptured_payment_is_rejected>\n\n    def test_refund_of_uncaptured_payment_is_rejected(self):\n        payment_id = self.payment(capture=False)\n>       self.assertEqual(self.refund(payment_id, 1)[0], 409)\nE       AssertionError: 404 != 409\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:91: AssertionError\n=========================== short test summary info ============================\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_exact_captured_amount_is_allowed\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_fractional_money_boundary\nSUBFAILED(amount='0') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nSUBFAILED(amount='-1') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nSUBFAILED(amount='True') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nSUBFAILED(amount=\"'1'\") ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nSUBFAILED(amount='None') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nSUBFAILED(amount='nan') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nSUBFAILED(amount='inf') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_over_captured_amount_is_rejected\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_partial_refund_is_created\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_previous_refunds_reduce_remaining_balance\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_refund_of_uncaptured_payment_is_rejected\n13 failed, 7 passed in 1.21s\n"
+    },
+    {
+      "iteration": 1,
+      "phase": "implementation",
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-m",
+        "ruff",
+        "check",
+        "--isolated",
+        "--no-cache",
+        "--select",
+        "F",
+        "app.py"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "tool_unavailable": false,
+      "output": "All checks passed!\n",
+      "attempt_type": "initial_implementation",
+      "repair_attempt": 0
+    },
+    {
+      "iteration": 1,
+      "phase": "implementation",
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-c",
+        "print('Formatter: N/A; target has no formatter configuration')"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "tool_unavailable": false,
+      "output": "Formatter: N/A; target has no formatter configuration\n",
+      "attempt_type": "initial_implementation",
+      "repair_attempt": 0
+    },
+    {
+      "iteration": 1,
+      "phase": "implementation",
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py",
+        "tests"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "tool_unavailable": false,
+      "output": ".............                                                     [100%]\n13 passed, 7 subtests passed in 1.15s\n",
+      "attempt_type": "initial_implementation",
+      "repair_attempt": 0
+    }
+  ],
+  "failed_checks": [
+    {
+      "iteration": 0,
+      "phase": "baseline",
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py",
+        "tests"
+      ],
+      "exit_code": 1,
+      "passed": false,
+      "tool_unavailable": false,
+      "output": "FF.FFFF......                                                     [100%]\n=================================== FAILURES ===================================\n__________ NP101HttpAcceptance.test_exact_captured_amount_is_allowed ___________\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_exact_captured_amount_is_allowed>\n\n    def test_exact_captured_amount_is_allowed(self):\n        payment_id = self.payment()\n>       self.assertEqual(self.refund(payment_id, 100)[0], 201)\nE       AssertionError: 404 != 201\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:68: AssertionError\n______________ NP101HttpAcceptance.test_fractional_money_boundary ______________\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_fractional_money_boundary>\n\n    def test_fractional_money_boundary(self):\n        payment_id = self.payment(amount=0.30)\n>       self.assertEqual(self.refund(payment_id, 0.10)[0], 201)\nE       AssertionError: 404 != 201\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:85: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount='0') _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount='-1') _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount='True') _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount=\"'1'\") _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount='None') _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount='nan') _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n_ NP101HttpAcceptance.test_invalid_amounts_are_rejected_without_consuming_balance (amount='inf') _\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_invalid_amounts_are_rejected_without_consuming_balance>\n\n    def test_invalid_amounts_are_rejected_without_consuming_balance(self):\n        for amount in (0, -1, True, \"1\", None, float(\"nan\"), float(\"inf\")):\n            with self.subTest(amount=repr(amount)):\n                payment_id = self.payment()\n>               self.assertEqual(self.refund(payment_id, amount)[0], 400)\nE               AssertionError: 404 != 400\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:100: AssertionError\n__________ NP101HttpAcceptance.test_over_captured_amount_is_rejected ___________\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_over_captured_amount_is_rejected>\n\n    def test_over_captured_amount_is_rejected(self):\n        payment_id = self.payment()\n>       self.assertEqual(self.refund(payment_id, 101)[0], 422)\nE       AssertionError: 404 != 422\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:72: AssertionError\n______________ NP101HttpAcceptance.test_partial_refund_is_created ______________\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_partial_refund_is_created>\n\n    def test_partial_refund_is_created(self):\n        payment_id = self.payment()\n        status, _ = self.refund(payment_id, 25)\n>       self.assertEqual(status, 201)\nE       AssertionError: 404 != 201\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:64: AssertionError\n______ NP101HttpAcceptance.test_previous_refunds_reduce_remaining_balance ______\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_previous_refunds_reduce_remaining_balance>\n\n    def test_previous_refunds_reduce_remaining_balance(self):\n        payment_id = self.payment()\n>       self.assertEqual(self.refund(payment_id, 60)[0], 201)\nE       AssertionError: 404 != 201\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:76: AssertionError\n______ NP101HttpAcceptance.test_refund_of_uncaptured_payment_is_rejected _______\n\nself = <np101_http_checks.NP101HttpAcceptance testMethod=test_refund_of_uncaptured_payment_is_rejected>\n\n    def test_refund_of_uncaptured_payment_is_rejected(self):\n        payment_id = self.payment(capture=False)\n>       self.assertEqual(self.refund(payment_id, 1)[0], 409)\nE       AssertionError: 404 != 409\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py:91: AssertionError\n=========================== short test summary info ============================\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_exact_captured_amount_is_allowed\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_fractional_money_boundary\nSUBFAILED(amount='0') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nSUBFAILED(amount='-1') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nSUBFAILED(amount='True') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nSUBFAILED(amount=\"'1'\") ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nSUBFAILED(amount='None') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nSUBFAILED(amount='nan') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nSUBFAILED(amount='inf') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_invalid_amounts_are_rejected_without_consuming_balance\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_over_captured_amount_is_rejected\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_partial_refund_is_created\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_previous_refunds_reduce_remaining_balance\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_refund_of_uncaptured_payment_is_rejected\n13 failed, 7 passed in 1.21s\n"
+    }
+  ],
+  "failure_analysis": [
+    {
+      "iteration": 1,
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py",
+        "tests"
+      ],
+      "classification": "resolved_baseline_failure",
+      "confidence": "moderate",
+      "root_cause": "The check failed before implementation and passed after the change.",
+      "diagnostics": [
+        "FAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_over_captured_amount_is_rejected",
+        "FAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_partial_refund_is_created",
+        "FAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_previous_refunds_reduce_remaining_balance",
+        "FAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py::NP101HttpAcceptance::test_refund_of_uncaptured_payment_is_rejected",
+        "13 failed, 7 passed in 1.21s"
+      ],
+      "repair_actionable": false
+    }
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "type": "initial_implementation",
+      "repair_attempt": 0,
+      "outcome": "succeeded",
+      "changed_paths": [
+        "app.py"
+      ],
+      "checks": [
+        {
+          "command": [
+            "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+            "-m",
+            "ruff",
+            "check",
+            "--isolated",
+            "--no-cache",
+            "--select",
+            "F",
+            "app.py"
+          ],
+          "exit_code": 0,
+          "passed": true,
+          "tool_unavailable": false
+        },
+        {
+          "command": [
+            "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+            "-c",
+            "print('Formatter: N/A; target has no formatter configuration')"
+          ],
+          "exit_code": 0,
+          "passed": true,
+          "tool_unavailable": false
+        },
+        {
+          "command": [
+            "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py",
+            "tests"
+          ],
+          "exit_code": 0,
+          "passed": true,
+          "tool_unavailable": false
+        }
+      ],
+      "trigger_reason": "Initial implementation requested by task.",
+      "failed_checks": [],
+      "final_diff": {
+        "added": [],
+        "modified": [
+          "app.py"
+        ],
+        "deleted": [],
+        "renamed": [],
+        "added_count": 0,
+        "modified_count": 1,
+        "deleted_count": 0,
+        "renamed_count": 0,
+        "total_files_changed": 1,
+        "lines_inserted": 38,
+        "lines_deleted": 1,
+        "files": [
+          {
+            "path": "app.py",
+            "insertions": 38,
+            "deletions": 1
+          }
+        ],
+        "summary": "1 file(s) changed, 38 insertion(s)(+), 1 deletion(s)(-); changed: app.py"
+      }
+    }
+  ],
+  "attempt_summary": [
+    "Initial implementation: succeeded; changed paths: app.py; failed checks: none"
+  ],
+  "unresolved_checks": [],
+  "unresolved_problems": []
+}

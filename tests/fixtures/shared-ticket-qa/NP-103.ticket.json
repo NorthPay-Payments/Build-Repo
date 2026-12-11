@@ -1,0 +1,6 @@
+{
+  "ticket_id": "NP-103",
+  "title": "Audit log for refunds and second approver over $500",
+  "description": "Write an audit log entry for every refund, and require a second-approver flag on refunds over $500.",
+  "source": "compliance"
+}

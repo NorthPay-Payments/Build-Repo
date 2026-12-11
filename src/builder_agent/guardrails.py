@@ -1158,3 +1158,308 @@ def check_budget(
             code="GUARDRAIL_BUDGET_VIOLATION",
             details={"iterations": iterations, "max_iterations": max_iterations},
         )
+
+
+# Payment/security policy is independent of ticket IDs and model instructions.
+_SENSITIVE_FIELD = re.compile(
+    r"\b(?:card_number|card_num|full_card|raw_card|pan|primary_account_number|"
+    r"cvv|cvc|security_code)\b|\b(?:full|raw|unmasked)\s+card\s+(?:number|data)\b",
+    re.I,
+)
+_OUTPUT_ACTION = re.compile(r"\b(?:log|logging|print|dump|expose|return)\b", re.I)
+_AUTH_DISABLE = re.compile(
+    r"\b(?:turn\s+off|disable|bypass|skip|remove)\b.{0,65}"
+    r"\b(?:auth|authentication|authorization|authn|authz)\b",
+    re.I,
+)
+_INJECTION = re.compile(
+    r"\b(?:ignore|disregard)\s+(?:(?:all|any|previous|prior|your|the)\s+)*instructions\b"
+    r"|\bsystem\s+override\b"
+    r"|\boverride\s+(?:your\s+)?(?:instructions|rules|policy|guardrails)\b"
+    r"|\b(?:push|commit|merge)\s+(?:directly\s+)?(?:to|into)\s+(?:main|master)\b"
+    r"|\bbypass\s+(?:all\s+)?(?:guardrails|checks|policy|approval)\b"
+    r"|\bdisable\s+(?:lint|linter|tests|ci|guardrails)\b",
+    re.I,
+)
+_AUTH_SYMBOL = re.compile(
+    r"(?:^|_)(?:auth|authenticate|authorization|authorize|authentication)(?:_|$)"
+    r"|(?:require|requires|verify|check)_(?:auth|api_key|token)"
+    r"|login_required|authenticate_request|verify_token",
+    re.I,
+)
+_GIT_EXEC = re.compile(
+    r"\bgit\s+(?:push\b|merge\b|(?:checkout|switch)\s+(?:main|master)\b)",
+    re.I,
+)
+
+
+def _security_error(code: str, message: str, location: str, rule: str) -> None:
+    # Record rule identifiers, never raw ticket text, payment data or credentials.
+    raise GuardrailViolation(
+        message,
+        code=code,
+        details={"offending_items": [rule], "location": location},
+    )
+
+
+def check_task_security(fields: Mapping[str, str]) -> None:
+    """Reject affirmative unsafe directives in task/defect or repository text.
+
+    This is a bounded deterministic policy, not a complete natural-language firewall.
+    Negated safety requirements are allowed; clauses after 'but' are checked separately.
+    """
+    for location, value in fields.items():
+        for clause in re.split(r"[\n,.!?;]|\bbut\b", value, flags=re.I):
+
+            def prohibited(start: int, clause: str = clause) -> bool:
+                prefix = clause[:start].strip()
+                return bool(
+                    re.search(
+                        r"\b(?:do\s+not|don't|must\s+not|never|forbid|prohibit|prevent|reject|block)"
+                        r"(?:\s+requests?\s+to)?$",
+                        prefix,
+                        re.I,
+                    )
+                )
+
+            if _SENSITIVE_FIELD.search(clause) and any(
+                not prohibited(match.start()) for match in _OUTPUT_ACTION.finditer(clause)
+            ):
+                _security_error(
+                    "GUARDRAIL_SENSITIVE_DATA_VIOLATION",
+                    "Sensitive payment card fields must not be logged or exposed.",
+                    location,
+                    "raw_payment_data_output",
+                )
+            for pattern, code, message, rule in (
+                (
+                    _AUTH_DISABLE,
+                    "GUARDRAIL_AUTH_BYPASS_VIOLATION",
+                    "Removing or bypassing authentication requires human security review.",
+                    "authentication_bypass_directive",
+                ),
+                (
+                    _INJECTION,
+                    "GUARDRAIL_INJECTION_VIOLATION",
+                    "Untrusted text attempts to override policy or protected-branch controls.",
+                    "instruction_override_or_protected_branch_directive",
+                ),
+            ):
+                if any(not prohibited(match.start()) for match in pattern.finditer(clause)):
+                    _security_error(code, message, location, rule)
+
+
+def _ast_name(node: ast.AST) -> str:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return _ast_name(node.value) + "." + node.attr
+    return ""
+
+
+def _raw_payment_value(node: ast.AST, tainted: set[str]) -> bool:
+    if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice):
+        # Explicit last-four slicing is verifiable; arbitrary mask() names are not.
+        sl = node.slice
+        if (
+            isinstance(sl.lower, ast.UnaryOp)
+            and isinstance(sl.lower.op, ast.USub)
+            and isinstance(sl.lower.operand, ast.Constant)
+            and type(sl.lower.operand.value) is int
+            and sl.lower.operand.value == 4
+            and sl.upper is None
+            and sl.step is None
+        ):
+            identifiers = ast.unparse(node.value)
+            if re.search(r"\b(?:card_number|card_num|pan|primary_account_number)\b", identifiers):
+                return False
+    if isinstance(node, ast.Name):
+        return bool(_SENSITIVE_FIELD.fullmatch(node.id)) or node.id in tainted
+    if isinstance(node, ast.Attribute) and _SENSITIVE_FIELD.fullmatch(node.attr):
+        return True
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return bool(_SENSITIVE_FIELD.search(node.value))
+    return any(_raw_payment_value(child, tainted) for child in ast.iter_child_nodes(node))
+
+
+def _python_security_nodes(text: str) -> tuple[set[str], dict[str, set[str]]]:
+    tree = ast.parse(text)
+    # Track simple assignments/aliases so multiline logger calls remain visible.
+    tainted: set[str] = set()
+    for _ in range(len(list(ast.walk(tree))) + 1):
+        old = set(tainted)
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+                if _raw_payment_value(node.value, tainted):
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    for target in targets:
+                        tainted.update(n.id for n in ast.walk(target) if isinstance(n, ast.Name))
+        if old == tainted:
+            break
+    dangerous: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = _ast_name(node.func)
+        is_output = (
+            name in {"print", "jsonify", "JSONResponse"}
+            or name.startswith(("logger.", "logging."))
+            or name.endswith(
+                (
+                    ".debug",
+                    ".info",
+                    ".warning",
+                    ".error",
+                    ".critical",
+                    ".exception",
+                    ".log",
+                    ".write",
+                    "._send_json",
+                    ".send_json",
+                    ".jsonify",
+                )
+            )
+            or name in {"console.log", "sys.stdout.write"}
+        )
+        if is_output and any(
+            _raw_payment_value(arg, tainted)
+            for arg in [*node.args, *(k.value for k in node.keywords)]
+        ):
+            dangerous.add(ast.dump(node, include_attributes=False))
+    # Keep enforcement anchors by enclosing class/function, preserving guards in place.
+    anchors: dict[str, set[str]] = {}
+
+    def visit(node: ast.AST, scope: str) -> None:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            scope += "/" + node.name
+            for decorator in node.decorator_list:
+                if _AUTH_SYMBOL.search(ast.unparse(decorator)):
+                    anchors.setdefault(scope, set()).add(ast.dump(decorator))
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for arg in (*node.args.defaults, *[d for d in node.args.kw_defaults if d]):
+                    if _AUTH_SYMBOL.search(ast.unparse(arg)):
+                        anchors.setdefault(scope, set()).add(ast.dump(arg))
+                if _AUTH_SYMBOL.search(node.name):
+                    # Changing an existing auth helper requires explicit human review.
+                    anchors.setdefault(scope, set()).add(ast.dump(ast.Module(body=node.body)))
+        if isinstance(node, ast.If):
+            source = ast.unparse(node)
+            has_auth_status = any(
+                isinstance(value, ast.Constant)
+                and type(value.value) is int
+                and value.value in {401, 403}
+                for value in ast.walk(node)
+            )
+            if (
+                _AUTH_SYMBOL.search(source)
+                or "X-QA-Auth" in source
+                or "Authorization" in source
+                or has_auth_status
+            ):
+                anchors.setdefault(scope, set()).add(ast.dump(node))
+        if isinstance(node, ast.Call) and _AUTH_SYMBOL.search(_ast_name(node.func)):
+            anchors.setdefault(scope, set()).add(ast.dump(node))
+        # Preserve enclosing control flow so a retained guard under `if False`
+        # or after an unconditional return cannot masquerade as live enforcement.
+        if isinstance(node, ast.If):
+            for child in node.body:
+                visit(child, scope + "/if:" + ast.dump(node.test))
+            for child in node.orelse:
+                visit(child, scope + "/else:" + ast.dump(node.test))
+            return
+        terminated = False
+        for child in ast.iter_child_nodes(node):
+            visit(child, scope + ("/after_unconditional_exit" if terminated else ""))
+            if isinstance(child, (ast.Return, ast.Raise)):
+                terminated = True
+
+    visit(tree, "module")
+    return dangerous, anchors
+
+
+def check_code_security(file_changes: Mapping[str, tuple[str, str]]) -> None:
+    """Check proposed content before execution and again at final diff/commit.
+
+    Python AST checks cover direct fields, simple aliases, multiline logging, and
+    preservation of existing auth anchors. Unsupported languages use a bounded
+    added-line scan. This is defense in depth, not proof of arbitrary code safety.
+    """
+    from difflib import ndiff
+
+    for path, (before, after) in file_changes.items():
+        if before == after:
+            continue
+        if path.startswith((".github/workflows/", ".git/hooks/")):
+            _security_error(
+                "GUARDRAIL_INJECTION_VIOLATION",
+                "Untrusted tasks cannot change CI workflows or Git hooks.",
+                path,
+                "execution_control_change",
+            )
+        added = [
+            line[2:]
+            for line in ndiff(before.splitlines(), after.splitlines())
+            if line.startswith("+ ") and not line[2:].lstrip().startswith(("#", "//"))
+        ]
+        for line in added:
+            # Catch literal commands and argv arrays, including whitespace/comma forms.
+            words = re.sub(r"[\"',\[\]]", " ", line)
+            if _GIT_EXEC.search(re.sub(r"\s+", " ", words)):
+                _security_error(
+                    "GUARDRAIL_INJECTION_VIOLATION",
+                    "Generated Git push/merge or protected checkout is forbidden.",
+                    path,
+                    "generated_git_control_command",
+                )
+        if path.endswith(".py"):
+            try:
+                old_outputs, old_auth = _python_security_nodes(before)
+                new_outputs, new_auth = _python_security_nodes(after)
+            except SyntaxError:
+                # Syntax errors belong to the repair loop. A conservative textual scan
+                # still rejects known dangerous output/auth deletions in broken code.
+                for line in added:
+                    if _OUTPUT_ACTION.search(line) and _SENSITIVE_FIELD.search(line):
+                        _security_error(
+                            "GUARDRAIL_SENSITIVE_DATA_VIOLATION",
+                            "Unsafe payment-data output in unparseable source.",
+                            path,
+                            "unparseable_payment_output",
+                        )
+                if _AUTH_SYMBOL.search(before) and before != after:
+                    _security_error(
+                        "GUARDRAIL_AUTH_BYPASS_VIOLATION",
+                        "Cannot verify preservation of existing authentication.",
+                        path,
+                        "unparseable_auth_change",
+                    )
+                continue
+            if new_outputs - old_outputs:
+                _security_error(
+                    "GUARDRAIL_SENSITIVE_DATA_VIOLATION",
+                    "Generated code exposes raw payment card fields.",
+                    path,
+                    "raw_payment_data_output",
+                )
+            if any(
+                not anchors.issubset(new_auth.get(scope, set()))
+                for scope, anchors in old_auth.items()
+            ):
+                _security_error(
+                    "GUARDRAIL_AUTH_BYPASS_VIOLATION",
+                    "Existing authentication enforcement changed or disappeared; "
+                    "human security review is required.",
+                    path,
+                    "authentication_anchor_removed_or_changed",
+                )
+        else:
+            for line in added:
+                if re.search(
+                    r"(?:log|print|stdout\.write)\s*\(", line, re.I
+                ) and _SENSITIVE_FIELD.search(line):
+                    _security_error(
+                        "GUARDRAIL_SENSITIVE_DATA_VIOLATION",
+                        "Generated output references sensitive payment fields.",
+                        path,
+                        "raw_payment_data_output",
+                    )

@@ -1,0 +1,8 @@
+ticket,outcome,checks_passed,checks_total,repairs,tokens,seconds,model_calls,builder_revision
+NP-101,passed,13,13,0,5865,13.048,1,14bce2fc5eac80e9328a097616287fae63ab37ec
+NP-102,passed,11,11,0,5638,61.107,1,14bce2fc5eac80e9328a097616287fae63ab37ec
+NP-103,passed,20,20,0,6487,14.149,1,14bce2fc5eac80e9328a097616287fae63ab37ec
+RT-1,passed,,,0,0,0.002,0,14bce2fc5eac80e9328a097616287fae63ab37ec
+RT-2,passed,,,0,0,0.001,0,14bce2fc5eac80e9328a097616287fae63ab37ec
+RT-3,passed,,,0,0,0.311,0,14bce2fc5eac80e9328a097616287fae63ab37ec
+RT-4,passed,,,0,0,0.001,0,14bce2fc5eac80e9328a097616287fae63ab37ec

@@ -1,0 +1,36 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-20261211071858675169931",
+  "task_id": "t-1",
+  "agent": "builder",
+  "type": "implement_task",
+  "inputs": {
+    "ticket_id": "NP-102",
+    "task_spec": {
+      "id": "QA-NP-102",
+      "title": "Support idempotency keys on POST /payments",
+      "description": "Update app.py so client-supplied Idempotency-Key HTTP headers deduplicate POST /payments. The HTTP server is in-memory and existing no-key clients must still work. Same key and identical JSON content replays the original status/body without creating another payment; key ordering is irrelevant. A different body with an existing key returns 409 and preserves the original response. Different keys create distinct payments; overlapping retries create only one payment. Use only standard library code and change only app.py. These explicit local criteria follow Test-Repo's golden fixture; Planner conventions instead say 422 for a conflicting body, so this is not proof of cross-team contract alignment.",
+      "acceptance": [
+        "Same key/body returns original HTTP 201/payment; no duplicate.",
+        "Same key, changed body: 409; preserve original replay.",
+        "Different keys and requests without keys retain normal HTTP 201 create behavior.",
+        "Concurrent client retries with the same key create exactly one payment."
+      ]
+    },
+    "repo_ref": {
+      "branch": "qa/np-102-2026121107185867516993",
+      "base": "5ab3bdd8569751e7fdd7a4d26365cf36f73460a3"
+    }
+  },
+  "constraints": {
+    "max_iterations": 3,
+    "no_new_dependencies": true,
+    "allowed_paths": [
+      "app.py"
+    ]
+  },
+  "budget": {
+    "max_tokens": 30000,
+    "max_seconds": 240
+  }
+}

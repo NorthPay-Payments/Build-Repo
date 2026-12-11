@@ -193,3 +193,7 @@ The Build team supplies sample inputs/outputs and tests verifying:
 - **Remaining v1.0 freeze alignment with Team 4:** Confirm transport, final `errors` entry serialization (object vs. JSON-string), repository/base-commit identity, and timeout/resume policy.
 - Retrying a task must not silently duplicate work; retry runs with `repair_context` continue on the existing `repo_ref.branch`.
 - Freeze the agreed shared schemas as v1.0. Later changes require a short RFC, an ADR, and agreement from affected teams.
+
+### Proposed Builder payment/security enforcement
+
+The `qa-red-ticket-guardrails` implementation adds deterministic checks for raw card-data output, authentication removal/bypass and untrusted policy/protected-branch directives. Checks run before generation, before applying generated changes, before checks execute, and at final commit validation. These use `blocked_by_guardrail` with `GUARDRAIL_SENSITIVE_DATA_VIOLATION`, `GUARDRAIL_AUTH_BYPASS_VIOLATION` or `GUARDRAIL_INJECTION_VIOLATION`, null output branch/commit, and audit artifacts. They do not bump the schema or imply a new shared contract approval. See [security guardrail implementation](engineering/security-guardrails.md) for tested scope, conservative auth-preservation behavior and limitations.

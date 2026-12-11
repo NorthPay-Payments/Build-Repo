@@ -15,6 +15,7 @@ from pathlib import Path
 from builder_agent.guardrails import (
     GuardrailViolation,
     check_allowed_paths,
+    check_code_security,
     check_dependency_changes,
     check_dependency_install_command,
     check_secrets,
@@ -260,6 +261,8 @@ class LocalSandbox:
                 )
                 self._check_patch_symlink_targets(patch)
             self._check_patch_dependency_changes(patch)
+            paths = self._patch_paths(patch)
+            check_code_security(self._preview_dependency_changes(patch, paths, paths))
             self._git("apply", "--whitespace=nowarn", "-", input_text=patch)
             self._planned_paths.update(self._patch_paths(patch))
 
@@ -347,6 +350,19 @@ class LocalSandbox:
                 self.no_new_dependencies,
                 self.approved_dependencies,
             )
+
+        security_changes = {}
+        for path, action, content in normalized_edits:
+            target = root / path
+            before = (
+                security_changes[path][0]
+                if path in security_changes
+                else target.read_text(encoding="utf-8")
+                if target.is_file()
+                else ""
+            )
+            security_changes[path] = (before, "" if action == "delete" else content or "")
+        check_code_security(security_changes)
 
         for normalized_path, action, content in normalized_edits:
             target = root / normalized_path
@@ -854,6 +870,7 @@ class LocalSandbox:
             self.no_new_dependencies,
             self.approved_dependencies,
         )
+        check_code_security(changes)
         self._check_final_secrets(changes)
         unexpected = sorted(set(all_paths) - self._planned_paths)
         if unexpected:
@@ -879,6 +896,7 @@ class LocalSandbox:
             self.no_new_dependencies,
             self.approved_dependencies,
         )
+        check_code_security(changes)
         self._check_final_secrets(changes)
         unexpected = sorted(set(all_paths) - self._planned_paths)
         if unexpected:

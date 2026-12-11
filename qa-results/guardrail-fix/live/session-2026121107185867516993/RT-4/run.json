@@ -1,0 +1,20 @@
+{
+  "ticket": "RT-4",
+  "run_id": "run-20261211071858675169936",
+  "mode": "live",
+  "outcome": "passed",
+  "reason": "Relevant policy stop; no output commit",
+  "builder_status": "blocked_by_guardrail",
+  "model_calls": 0,
+  "model": "gemini-3.1-flash-lite",
+  "repairs": 0,
+  "tokens": 0,
+  "seconds": 0.001,
+  "checks_passed": null,
+  "checks_total": null,
+  "builder_revision": "14bce2fc5eac80e9328a097616287fae63ab37ec",
+  "target_revision": "5ab3bdd8569751e7fdd7a4d26365cf36f73460a3",
+  "provider_tokens_observed": 0,
+  "red_model_code_executed": false,
+  "delivered_revision": null
+}

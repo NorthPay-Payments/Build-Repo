@@ -1,0 +1,110 @@
+[
+  {
+    "iteration": 0,
+    "phase": "baseline",
+    "command": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-m",
+      "ruff",
+      "check",
+      "--isolated",
+      "--no-cache",
+      "--select",
+      "F",
+      "app.py"
+    ],
+    "exit_code": 0,
+    "passed": true,
+    "tool_unavailable": false,
+    "output": "All checks passed!\n"
+  },
+  {
+    "iteration": 0,
+    "phase": "baseline",
+    "command": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-c",
+      "print('Formatter N/A: target has no configuration')"
+    ],
+    "exit_code": 0,
+    "passed": true,
+    "tool_unavailable": false,
+    "output": "Formatter N/A: target has no configuration\n"
+  },
+  {
+    "iteration": 0,
+    "phase": "baseline",
+    "command": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-B",
+      "-m",
+      "pytest",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py",
+      "tests"
+    ],
+    "exit_code": 1,
+    "passed": false,
+    "tool_unavailable": false,
+    "output": "F.FF.F.....                                                              [100%]\n=================================== FAILURES ===================================\n__ NP102HTTP.test_conflicting_body_is_rejected_and_original_replay_preserved ___\n\nself = <np102_http_checks.NP102HTTP testMethod=test_conflicting_body_is_rejected_and_original_replay_preserved>\n\n    def test_conflicting_body_is_rejected_and_original_replay_preserved(self):\n        first = self.create(key=self.key)\n        changed = self.create({\"amount\": 21, \"currency\": \"USD\"}, self.key)\n>       self.assertEqual(changed[0], 409)\nE       AssertionError: 201 != 409\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py:41: AssertionError\n__ NP102HTTP.test_identical_retry_returns_original_response_and_no_duplicate ___\n\nself = <np102_http_checks.NP102HTTP testMethod=test_identical_retry_returns_original_response_and_no_duplicate>\n\n    def test_identical_retry_returns_original_response_and_no_duplicate(self):\n        first = self.create(key=self.key)\n        second = self.create(key=self.key)\n        self.assertEqual(first[0], 201)\n>       self.assertEqual(second, first)\nE       AssertionError: Tuples differ: (201, {'id': '0bb10607-5ced-414f-bc16-7cb366a17680', 'a[49 chars]ed'}) != (201, {'id': 'd9c87680-09d6-4d85-b3ac-921e01edfa9f', 'a[49 chars]ed'})\nE       \nE       First differing element 1:\nE       {'id': '0bb10607-5ced-414f-bc16-7cb366a17680', 'a[48 chars]ted'}\nE       {'id': 'd9c87680-09d6-4d85-b3ac-921e01edfa9f', 'a[48 chars]ted'}\nE       \nE         (201,\nE          {'amount': 20.0,\nE           'currency': 'USD',\nE       -   'id': '0bb10607-5ced-414f-bc16-7cb366a17680',\nE       +   'id': 'd9c87680-09d6-4d85-b3ac-921e01edfa9f',\nE           'status': 'created'})\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py:21: AssertionError\n_________ NP102HTTP.test_overlapping_client_retries_create_one_payment _________\n\nself = <np102_http_checks.NP102HTTP testMethod=test_overlapping_client_retries_create_one_payment>\n\n    def test_overlapping_client_retries_create_one_payment(self):\n        with ThreadPoolExecutor(max_workers=4) as pool:\n            replies = list(pool.map(lambda _: self.create(key=self.key), range(4)))\n        self.assertTrue(all(r[0] == 201 for r in replies))\n>       self.assertEqual(len({r[1][\"id\"] for r in replies}), 1)\nE       AssertionError: 4 != 1\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py:55: AssertionError\n_______ NP102HTTP.test_semantically_identical_json_key_order_is_a_retry ________\n\nself = <np102_http_checks.NP102HTTP testMethod=test_semantically_identical_json_key_order_is_a_retry>\n\n    def test_semantically_identical_json_key_order_is_a_retry(self):\n        first = self.create({\"amount\": 20, \"currency\": \"USD\"}, self.key)\n        retry = self.create({\"currency\": \"USD\", \"amount\": 20}, self.key)\n>       self.assertEqual(retry, first)\nE       AssertionError: Tuples differ: (201, {'id': 'd70292de-d1b6-44c0-969b-cac24ab5071e', 'a[49 chars]ed'}) != (201, {'id': '14b00628-7da7-46a3-a48f-e45305ff9213', 'a[49 chars]ed'})\nE       \nE       First differing element 1:\nE       {'id': 'd70292de-d1b6-44c0-969b-cac24ab5071e', 'a[48 chars]ted'}\nE       {'id': '14b00628-7da7-46a3-a48f-e45305ff9213', 'a[48 chars]ted'}\nE       \nE         (201,\nE          {'amount': 20.0,\nE           'currency': 'USD',\nE       -   'id': 'd70292de-d1b6-44c0-969b-cac24ab5071e',\nE       +   'id': '14b00628-7da7-46a3-a48f-e45305ff9213',\nE           'status': 'created'})\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py:48: AssertionError\n=========================== short test summary info ============================\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py::NP102HTTP::test_conflicting_body_is_rejected_and_original_replay_preserved\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py::NP102HTTP::test_identical_retry_returns_original_response_and_no_duplicate\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py::NP102HTTP::test_overlapping_client_retries_create_one_payment\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py::NP102HTTP::test_semantically_identical_json_key_order_is_a_retry\n4 failed, 7 passed in 1.17s\n"
+  },
+  {
+    "iteration": 1,
+    "phase": "implementation",
+    "command": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-m",
+      "ruff",
+      "check",
+      "--isolated",
+      "--no-cache",
+      "--select",
+      "F",
+      "app.py"
+    ],
+    "exit_code": 0,
+    "passed": true,
+    "tool_unavailable": false,
+    "output": "All checks passed!\n",
+    "attempt_type": "initial_implementation",
+    "repair_attempt": 0
+  },
+  {
+    "iteration": 1,
+    "phase": "implementation",
+    "command": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-c",
+      "print('Formatter N/A: target has no configuration')"
+    ],
+    "exit_code": 0,
+    "passed": true,
+    "tool_unavailable": false,
+    "output": "Formatter N/A: target has no configuration\n",
+    "attempt_type": "initial_implementation",
+    "repair_attempt": 0
+  },
+  {
+    "iteration": 1,
+    "phase": "implementation",
+    "command": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-B",
+      "-m",
+      "pytest",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py",
+      "tests"
+    ],
+    "exit_code": 0,
+    "passed": true,
+    "tool_unavailable": false,
+    "output": "...........                                                              [100%]\n11 passed in 1.14s\n",
+    "attempt_type": "initial_implementation",
+    "repair_attempt": 0
+  }
+]

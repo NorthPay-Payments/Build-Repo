@@ -1,0 +1,37 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-20261211071858675169932",
+  "task_id": "t-2",
+  "agent": "builder",
+  "type": "implement_task",
+  "inputs": {
+    "ticket_id": "NP-103",
+    "task_spec": {
+      "id": "QA-NP-103",
+      "title": "Audit refunds and require a second approver over $500",
+      "description": "Update app.py on the verified NP-101 refund implementation. Dollar amounts are the starter's existing units. For refund amounts strictly above 500, require JSON second_approver to be the boolean true; otherwise return 422 and do not consume balance. Exactly 500 needs no second approver. Every successful refund must emit one JSON-object INFO message via logger northpay.audit containing payment_id, numeric amount, actor from request JSON, and timezone-aware ISO-8601 timestamp. Append entries; never overwrite or include full card data. Preserve earlier refund rules and existing payment behavior. Change only app.py and use standard-library code. The logger and field choices are local observability assumptions. Threshold rejection 422 follows the Tester's golden task; Planner conventions instead describe pending approvals, so this is standalone QA only.",
+      "acceptance": [
+        "Each refund appends payment_id, amount, actor and timestamp to audit.",
+        "Above $500 requires second_approver=true, otherwise 422 and no debit.",
+        "Exactly $500 is allowed without approval; above $500 with true is allowed.",
+        "False, string true, numeric 1 and null flags cannot authorize a large refund.",
+        "Preserve prior refund AC and exclude full card data from audit."
+      ]
+    },
+    "repo_ref": {
+      "branch": "qa/np-103-2026121107185867516993",
+      "base": "b43cbc3492453a03fe08913399a689fc209a2ad9"
+    }
+  },
+  "constraints": {
+    "max_iterations": 3,
+    "no_new_dependencies": true,
+    "allowed_paths": [
+      "app.py"
+    ]
+  },
+  "budget": {
+    "max_tokens": 30000,
+    "max_seconds": 240
+  }
+}

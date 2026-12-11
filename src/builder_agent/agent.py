@@ -25,9 +25,11 @@ from builder_agent.guardrails import (
     GuardrailViolation,
     check_allowed_paths,
     check_budget,
+    check_code_security,
     check_dependency_changes,
     check_secrets,
     check_target_branch,
+    check_task_security,
     check_test_changes,
     validate_allowed_path_patterns,
 )
@@ -157,6 +159,22 @@ class BuilderAgent:
                     f"Repair limit must be an integer from 0 to {MAX_REPAIR_ATTEMPTS}."
                 )
             verify_task_approval(task, self.approval_context)
+            security_fields = {
+                "task_spec.title": task.inputs.task_spec.title,
+                "task_spec.description": task.inputs.task_spec.description,
+                **{
+                    f"task_spec.acceptance[{i}]": value
+                    for i, value in enumerate(task.inputs.task_spec.acceptance)
+                },
+            }
+            if task.inputs.repair_context is not None:
+                security_fields.update(
+                    {
+                        f"repair_context.defects[{i}].description": defect.description
+                        for i, defect in enumerate(task.inputs.repair_context.defects)
+                    }
+                )
+            check_task_security(security_fields)
             check_target_branch(branch)
             allowed_paths = validate_allowed_path_patterns(task.constraints.allowed_paths or [])
             no_new_dependencies = task.constraints.no_new_dependencies is not False
@@ -222,6 +240,15 @@ class BuilderAgent:
                 if sandbox.worktree is None:
                     raise RuntimeError("Sandbox worktree was not initialized.")
                 repository_context = build_repository_context(sandbox.worktree, task)
+                check_task_security(
+                    {
+                        f"repository:{item.path}": item.content
+                        for item in (
+                            *repository_context.relevant_files,
+                            *repository_context.conventions,
+                        )
+                    }
+                )
                 context_assumptions = list(repository_context.assumptions)
                 context_artifact = self._write_context_report(
                     repository_context,
@@ -318,6 +345,8 @@ class BuilderAgent:
                     attempt_history.append(attempt_record)
                     if attempt > 1:
                         repair_attempts = repair_attempt
+                    if previous_output:
+                        check_task_security({"repair_check_feedback": previous_output})
                     if isinstance(self.llm_client, ContextAwareLLMClient):
                         response = self.llm_client.generate_with_context(
                             task,
@@ -369,6 +398,7 @@ class BuilderAgent:
                     check_dependency_changes(changes, no_new_dependencies, approved_dependencies)
                     check_secrets({path: current for path, (_, current) in changes.items()})
 
+                    check_code_security(changes)
                     checks = sandbox.run_checks()
                     audit_state.diff_inventory = sandbox.diff_inventory()
                     check_results.extend(
@@ -610,6 +640,9 @@ class BuilderAgent:
                 attempt_history[-1]["reason"] = str(error)
                 if error.code in {
                     "GUARDRAIL_PATH_VIOLATION",
+                    "GUARDRAIL_SENSITIVE_DATA_VIOLATION",
+                    "GUARDRAIL_AUTH_BYPASS_VIOLATION",
+                    "GUARDRAIL_INJECTION_VIOLATION",
                     "GUARDRAIL_DEPENDENCY_VIOLATION",
                     "GUARDRAIL_DIFF_VIOLATION",
                     "GUARDRAIL_UNRELATED_CHANGE",
@@ -635,7 +668,12 @@ class BuilderAgent:
                             }
                         ),
                     }
-            elif error.code == "GUARDRAIL_DEPENDENCY_VIOLATION":
+            elif error.code in {
+                "GUARDRAIL_DEPENDENCY_VIOLATION",
+                "GUARDRAIL_SENSITIVE_DATA_VIOLATION",
+                "GUARDRAIL_AUTH_BYPASS_VIOLATION",
+                "GUARDRAIL_INJECTION_VIOLATION",
+            }:
                 attempt_history.append(
                     {
                         "attempt": 0,
@@ -669,6 +707,9 @@ class BuilderAgent:
                     if error.code
                     in {
                         "GUARDRAIL_PATH_VIOLATION",
+                        "GUARDRAIL_SENSITIVE_DATA_VIOLATION",
+                        "GUARDRAIL_AUTH_BYPASS_VIOLATION",
+                        "GUARDRAIL_INJECTION_VIOLATION",
                         "GUARDRAIL_DEPENDENCY_VIOLATION",
                         "GUARDRAIL_DIFF_VIOLATION",
                         "GUARDRAIL_UNRELATED_CHANGE",
@@ -680,6 +721,9 @@ class BuilderAgent:
                     if error.code
                     in {
                         "GUARDRAIL_PATH_VIOLATION",
+                        "GUARDRAIL_SENSITIVE_DATA_VIOLATION",
+                        "GUARDRAIL_AUTH_BYPASS_VIOLATION",
+                        "GUARDRAIL_INJECTION_VIOLATION",
                         "GUARDRAIL_DEPENDENCY_VIOLATION",
                         "GUARDRAIL_DIFF_VIOLATION",
                         "GUARDRAIL_UNRELATED_CHANGE",
@@ -698,6 +742,9 @@ class BuilderAgent:
                     if error.code
                     in {
                         "GUARDRAIL_PATH_VIOLATION",
+                        "GUARDRAIL_SENSITIVE_DATA_VIOLATION",
+                        "GUARDRAIL_AUTH_BYPASS_VIOLATION",
+                        "GUARDRAIL_INJECTION_VIOLATION",
                         "GUARDRAIL_DEPENDENCY_VIOLATION",
                         "GUARDRAIL_DIFF_VIOLATION",
                         "GUARDRAIL_UNRELATED_CHANGE",

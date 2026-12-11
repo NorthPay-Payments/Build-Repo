@@ -1,0 +1,156 @@
+{
+  "assumptions": [],
+  "base_branch": "5ab3bdd8569751e7fdd7a4d26365cf36f73460a3",
+  "change_summary": {
+    "added_count": 0,
+    "deleted_count": 0,
+    "diff_summary": "1 file(s) changed, 31 insertion(s)(+), 9 deletion(s)(-); changed: app.py",
+    "lines_deleted": 9,
+    "lines_inserted": 31,
+    "modified_count": 1,
+    "renamed_count": 0,
+    "task_summary": "Implemented NP-102; 1 file(s) changed, 31 insertion(s)(+), 9 deletion(s)(-); changed: app.py; python, python and python passed.",
+    "total_files_changed": 1
+  },
+  "commit_hashes": [
+    "a419f1d1ec2756162a388b5b34753707712d2040"
+  ],
+  "final_execution_status": "succeeded",
+  "lint_results": [
+    {
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-m",
+        "ruff",
+        "check",
+        "--isolated",
+        "--no-cache",
+        "--select",
+        "F",
+        "app.py"
+      ],
+      "exit_code": 0,
+      "failure_output": null,
+      "passed": true,
+      "status": "Passed",
+      "tool": "ruff",
+      "tool_unavailable": false
+    },
+    {
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-c",
+        "print('Formatter N/A: target has no configuration')"
+      ],
+      "exit_code": 0,
+      "failure_output": null,
+      "passed": true,
+      "status": "Passed",
+      "tool": "python",
+      "tool_unavailable": false
+    },
+    {
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-m",
+        "ruff",
+        "check",
+        "--isolated",
+        "--no-cache",
+        "--select",
+        "F",
+        "app.py"
+      ],
+      "exit_code": 0,
+      "failure_output": null,
+      "passed": true,
+      "status": "Passed",
+      "tool": "ruff",
+      "tool_unavailable": false
+    },
+    {
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-c",
+        "print('Formatter N/A: target has no configuration')"
+      ],
+      "exit_code": 0,
+      "failure_output": null,
+      "passed": true,
+      "status": "Passed",
+      "tool": "python",
+      "tool_unavailable": false
+    }
+  ],
+  "linting_status": "Executed",
+  "max_iterations": 3,
+  "modified_files": {
+    "added": [],
+    "deleted": [],
+    "modified": [
+      "app.py"
+    ],
+    "renamed": []
+  },
+  "repair_attempt_count": 0,
+  "repair_attempts": [
+    {
+      "action_taken": "app.py",
+      "attempt": 1,
+      "files_touched": [
+        "app.py"
+      ],
+      "outcome": "succeeded",
+      "repair_attempt": 0,
+      "trigger_reason": "Initial implementation requested by task.",
+      "type": "initial_implementation"
+    }
+  ],
+  "run_id": "run-20261211071858675169931",
+  "scope_violations": [],
+  "task_branch": "qa/np-102-2026121107185867516993",
+  "task_id": "t-1",
+  "ticket_id": "NP-102",
+  "unit_test_results": [
+    {
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py",
+        "tests"
+      ],
+      "exit_code": 1,
+      "failure_output": "E           'status': 'created'})\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py:48: AssertionError\n=========================== short test summary info ============================\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py::NP102HTTP::test_conflicting_body_is_rejected_and_original_replay_preserved\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py::NP102HTTP::test_identical_retry_returns_original_response_and_no_duplicate\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py::NP102HTTP::test_overlapping_client_retries_create_one_payment\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py::NP102HTTP::test_semantically_identical_json_key_order_is_a_retry\n4 failed, 7 passed in 1.17s",
+      "passed": false,
+      "status": "Failed",
+      "tool": "python",
+      "tool_unavailable": false
+    },
+    {
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np102_http_checks.py",
+        "tests"
+      ],
+      "exit_code": 0,
+      "failure_output": null,
+      "passed": true,
+      "status": "Passed",
+      "tool": "python",
+      "tool_unavailable": false
+    }
+  ],
+  "unit_test_status": "Executed",
+  "unresolved_issues": []
+}

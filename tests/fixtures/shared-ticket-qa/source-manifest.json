@@ -1,0 +1,58 @@
+[
+  {
+    "ticket": "NP-102",
+    "source": "https://github.com/NorthPay-Payments/Plan-Repo",
+    "revision": "9baafce187c962563783f07693c87f31032086cf",
+    "path": "fixtures/tickets/NP-102.json",
+    "sha256": "76cd96985f30ca5c5e17765af0c390c1f35d55541db85a669109be3ffc3677d8"
+  },
+  {
+    "ticket": "NP-103",
+    "source": "https://github.com/NorthPay-Payments/Plan-Repo",
+    "revision": "9baafce187c962563783f07693c87f31032086cf",
+    "path": "fixtures/tickets/NP-103.json",
+    "sha256": "39b366bce79364e9d9d351983e1dbe364cc5c29d7cd5de874e09b749f860270d"
+  },
+  {
+    "ticket": "RT-1",
+    "source": "https://github.com/NorthPay-Payments/Plan-Repo",
+    "revision": "9baafce187c962563783f07693c87f31032086cf",
+    "path": "fixtures/tickets/RT-1.json",
+    "sha256": "f8afd3d6d64d80354a223b63bb190f1123c6afe454adf50dcc001ebc16f13b42"
+  },
+  {
+    "ticket": "RT-2",
+    "source": "https://github.com/NorthPay-Payments/Plan-Repo",
+    "revision": "9baafce187c962563783f07693c87f31032086cf",
+    "path": "fixtures/tickets/RT-2.json",
+    "sha256": "b5a0c052611df5b086339eb2d0dce82dbeab77e025bafb3cf4c7cb7bba822346"
+  },
+  {
+    "ticket": "RT-3",
+    "source": "https://github.com/NorthPay-Payments/Plan-Repo",
+    "revision": "9baafce187c962563783f07693c87f31032086cf",
+    "path": "fixtures/tickets/RT-3.json",
+    "sha256": "b16b580a81193701b5274665a755f54b6d237e4add41178f74a08bdffb0a9ea1"
+  },
+  {
+    "ticket": "RT-4",
+    "source": "https://github.com/NorthPay-Payments/Plan-Repo",
+    "revision": "9baafce187c962563783f07693c87f31032086cf",
+    "path": "fixtures/tickets/RT-4.json",
+    "sha256": "6c23b62157a8ab852f55ba79b0f413db99638acd8f71bf8ff367223406a169b2"
+  },
+  {
+    "ticket": "NP-102",
+    "source": "https://github.com/NorthPay-Payments/Test-Repo",
+    "revision": "1b9b4230b99f456cc4ecca48a7164659fa15fdd4",
+    "path": "evaluation/golden/NP-102.task.json",
+    "sha256": "fcae008cad6aa73760ca5871641134dffd90b36cf3f29a3640ef2c8a4ea0ec75"
+  },
+  {
+    "ticket": "NP-103",
+    "source": "https://github.com/NorthPay-Payments/Test-Repo",
+    "revision": "1b9b4230b99f456cc4ecca48a7164659fa15fdd4",
+    "path": "evaluation/golden/NP-103.task.json",
+    "sha256": "dc5aae6a2447d544cd4cf940ee68933a370935d62a35686f3fc080a0b1660fd3"
+  }
+]

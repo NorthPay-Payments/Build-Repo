@@ -1,0 +1,20 @@
+{
+  "ticket": "NP-102",
+  "run_id": "run-20261211071858675169931",
+  "mode": "live",
+  "outcome": "passed",
+  "reason": "HTTP checks and existing behavior pass on bundle and patch",
+  "builder_status": "succeeded",
+  "model_calls": 1,
+  "model": "gemini-3.1-flash-lite",
+  "repairs": 0,
+  "tokens": 5638,
+  "seconds": 61.107,
+  "checks_passed": 11,
+  "checks_total": 11,
+  "builder_revision": "14bce2fc5eac80e9328a097616287fae63ab37ec",
+  "target_revision": "5ab3bdd8569751e7fdd7a4d26365cf36f73460a3",
+  "baseline_exit": 1,
+  "provider_tokens_observed": 5638,
+  "delivered_revision": "a419f1d1ec2756162a388b5b34753707712d2040"
+}
