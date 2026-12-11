@@ -1,0 +1,112 @@
+[
+  {
+    "iteration": 0,
+    "phase": "baseline",
+    "command": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-m",
+      "ruff",
+      "check",
+      "--isolated",
+      "--no-cache",
+      "--select",
+      "F",
+      "app.py"
+    ],
+    "exit_code": 0,
+    "passed": true,
+    "tool_unavailable": false,
+    "output": "All checks passed!\n"
+  },
+  {
+    "iteration": 0,
+    "phase": "baseline",
+    "command": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-c",
+      "print('Formatter N/A: target has no configuration')"
+    ],
+    "exit_code": 0,
+    "passed": true,
+    "tool_unavailable": false,
+    "output": "Formatter N/A: target has no configuration\n"
+  },
+  {
+    "iteration": 0,
+    "phase": "baseline",
+    "command": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-B",
+      "-m",
+      "pytest",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py",
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py",
+      "tests"
+    ],
+    "exit_code": 1,
+    "passed": false,
+    "tool_unavailable": false,
+    "output": "F.F.FFF.............                                          [100%]\n=================================== FAILURES ===================================\n_ NP103HTTP.test_above_500_without_approval_rejects_without_consuming_balance __\n\nself = <np103_http_checks.NP103HTTP testMethod=test_above_500_without_approval_rejects_without_consuming_balance>\n\n    def test_above_500_without_approval_rejects_without_consuming_balance(self):\n        payment = self.payment()\n>       self.assertEqual(self.refund(payment, 500.01)[0], 422)\nE       AssertionError: 201 != 422\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py:59: AssertionError\n_________ NP103HTTP.test_exactly_500_does_not_require_second_approver __________\n\nself = <np103_http_checks.NP103HTTP testMethod=test_exactly_500_does_not_require_second_approver>\n\n    def test_exactly_500_does_not_require_second_approver(self):\n        payment = self.payment()\n        self.assertEqual(self.refund(payment, 500)[0], 201)\n>       self.assertEqual(len(self.entries()), 1)\nE       AssertionError: 0 != 1\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py:55: AssertionError\n__ NP103HTTP.test_non_true_flags_do_not_authorize_large_refund (flag='False') __\n\nself = <np103_http_checks.NP103HTTP testMethod=test_non_true_flags_do_not_authorize_large_refund>\n\n    def test_non_true_flags_do_not_authorize_large_refund(self):\n        for flag in (False, \"true\", 1, None):\n            with self.subTest(flag=repr(flag)):\n                payment = self.payment()\n>               self.assertEqual(self.refund(payment, 600, second_approver=flag)[0], 422)\nE               AssertionError: 201 != 422\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py:73: AssertionError\n_ NP103HTTP.test_non_true_flags_do_not_authorize_large_refund (flag=\"'true'\") __\n\nself = <np103_http_checks.NP103HTTP testMethod=test_non_true_flags_do_not_authorize_large_refund>\n\n    def test_non_true_flags_do_not_authorize_large_refund(self):\n        for flag in (False, \"true\", 1, None):\n            with self.subTest(flag=repr(flag)):\n                payment = self.payment()\n>               self.assertEqual(self.refund(payment, 600, second_approver=flag)[0], 422)\nE               AssertionError: 201 != 422\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py:73: AssertionError\n____ NP103HTTP.test_non_true_flags_do_not_authorize_large_refund (flag='1') ____\n\nself = <np103_http_checks.NP103HTTP testMethod=test_non_true_flags_do_not_authorize_large_refund>\n\n    def test_non_true_flags_do_not_authorize_large_refund(self):\n        for flag in (False, \"true\", 1, None):\n            with self.subTest(flag=repr(flag)):\n                payment = self.payment()\n>               self.assertEqual(self.refund(payment, 600, second_approver=flag)[0], 422)\nE               AssertionError: 201 != 422\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py:73: AssertionError\n__ NP103HTTP.test_non_true_flags_do_not_authorize_large_refund (flag='None') ___\n\nself = <np103_http_checks.NP103HTTP testMethod=test_non_true_flags_do_not_authorize_large_refund>\n\n    def test_non_true_flags_do_not_authorize_large_refund(self):\n        for flag in (False, \"true\", 1, None):\n            with self.subTest(flag=repr(flag)):\n                payment = self.payment()\n>               self.assertEqual(self.refund(payment, 600, second_approver=flag)[0], 422)\nE               AssertionError: 201 != 422\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py:73: AssertionError\n__________ NP103HTTP.test_successful_refund_audit_has_required_fields __________\n\nself = <np103_http_checks.NP103HTTP testMethod=test_successful_refund_audit_has_required_fields>\n\n    def test_successful_refund_audit_has_required_fields(self):\n        payment = self.payment()\n        self.assertEqual(self.refund(payment, 25)[0], 201)\n        entries = self.entries()\n>       self.assertEqual(len(entries), 1)\nE       AssertionError: 0 != 1\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py:44: AssertionError\n____________ NP103HTTP.test_successful_refunds_append_audit_entries ____________\n\nself = <np103_http_checks.NP103HTTP testMethod=test_successful_refunds_append_audit_entries>\n\n    def test_successful_refunds_append_audit_entries(self):\n        payment = self.payment()\n        self.assertEqual(self.refund(payment, 10)[0], 201)\n        first = self.stream.getvalue()\n        self.assertEqual(self.refund(payment, 20)[0], 201)\n        self.assertTrue(self.stream.getvalue().startswith(first))\n>       self.assertEqual([e[\"amount\"] for e in self.entries()], [10, 20])\nE       AssertionError: Lists differ: [] != [10, 20]\nE       \nE       Second list contains 2 additional elements.\nE       First extra element 0:\nE       10\nE       \nE       - []\nE       + [10, 20]\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py:81: AssertionError\n_____________ NP103HTTP.test_true_second_approver_allows_above_500 _____________\n\nself = <np103_http_checks.NP103HTTP testMethod=test_true_second_approver_allows_above_500>\n\n    def test_true_second_approver_allows_above_500(self):\n        payment = self.payment()\n        self.assertEqual(self.refund(payment, 600, second_approver=True)[0], 201)\n>       self.assertEqual(len(self.entries()), 1)\nE       AssertionError: 0 != 1\n\n/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py:67: AssertionError\n=========================== short test summary info ============================\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_above_500_without_approval_rejects_without_consuming_balance\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_exactly_500_does_not_require_second_approver\nSUBFAILED(flag='False') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_non_true_flags_do_not_authorize_large_refund\nSUBFAILED(flag=\"'true'\") ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_non_true_flags_do_not_authorize_large_refund\nSUBFAILED(flag='1') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_non_true_flags_do_not_authorize_large_refund\nSUBFAILED(flag='None') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_non_true_flags_do_not_authorize_large_refund\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_successful_refund_audit_has_required_fields\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_successful_refunds_append_audit_entries\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_true_second_approver_allows_above_500\n9 failed, 15 passed, 7 subtests passed in 1.22s\n"
+  },
+  {
+    "iteration": 1,
+    "phase": "implementation",
+    "command": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-m",
+      "ruff",
+      "check",
+      "--isolated",
+      "--no-cache",
+      "--select",
+      "F",
+      "app.py"
+    ],
+    "exit_code": 0,
+    "passed": true,
+    "tool_unavailable": false,
+    "output": "All checks passed!\n",
+    "attempt_type": "initial_implementation",
+    "repair_attempt": 0
+  },
+  {
+    "iteration": 1,
+    "phase": "implementation",
+    "command": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-c",
+      "print('Formatter N/A: target has no configuration')"
+    ],
+    "exit_code": 0,
+    "passed": true,
+    "tool_unavailable": false,
+    "output": "Formatter N/A: target has no configuration\n",
+    "attempt_type": "initial_implementation",
+    "repair_attempt": 0
+  },
+  {
+    "iteration": 1,
+    "phase": "implementation",
+    "command": [
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+      "-B",
+      "-m",
+      "pytest",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py",
+      "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py",
+      "tests"
+    ],
+    "exit_code": 0,
+    "passed": true,
+    "tool_unavailable": false,
+    "output": "....................                                          [100%]\n20 passed, 11 subtests passed in 1.69s\n",
+    "attempt_type": "initial_implementation",
+    "repair_attempt": 0
+  }
+]

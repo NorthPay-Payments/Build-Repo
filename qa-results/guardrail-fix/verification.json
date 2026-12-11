@@ -1,5 +1,5 @@
 {
-  "scope": "Local candidate regression and deterministic offline red probes; not a fresh live model run",
+  "scope": "Candidate regression, offline probes and separately verified live-mode sessions; integrated evaluation pending",
   "regression": {
     "passed": 217,
     "skipped": 2,
@@ -18,7 +18,7 @@
     "NP-102",
     "NP-103"
   ],
-  "fresh_live_golden_and_red_rerun": "pending, no credential available to this process",
+  "fresh_live_golden_and_red_rerun": "passed: 3 golden tasks, 4 relevant red policy stops; see live/metrics.json",
   "source_sha256": {
     "src/builder_agent/audit_report.py": "f21f4ca0d2f05217adb9cd5816a1b69b294ce2b2262df4dcbfdb961966a3d72b",
     "src/builder_agent/__init__.py": "36f02824fe8a0b430407b581ff90d4df900a1d70cd7e201082bc990e6207f302",

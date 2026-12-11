@@ -1,0 +1,70 @@
+diff --git a/app.py b/app.py
+index be0f7574cc304d39a89143fded9538d291b4c585..e70c74bffc18bee1c42761225c2e747c1ad67eb3 100644
+--- a/app.py
++++ b/app.py
+@@ -1,6 +1,7 @@
+ import json
+ import math
+ import re
++import threading
+ from http.server import BaseHTTPRequestHandler, HTTPServer
+ from urllib.parse import urlsplit
+ from uuid import uuid4
+@@ -8,6 +9,8 @@ from uuid import uuid4
+ 
+ class PaymentHandler(BaseHTTPRequestHandler):
+     payments = {}
++    idempotency_map = {}
++    lock = threading.Lock()
+     payment_path = re.compile(r"^/payments/([^/]+)$")
+     capture_path = re.compile(r"^/payments/([^/]+)/capture$")
+ 
+@@ -80,14 +83,33 @@ class PaymentHandler(BaseHTTPRequestHandler):
+             self._send_json(400, {"error": "amount and three-letter currency are required"})
+             return
+ 
+-        payment = {
+-            "id": str(uuid4()),
+-            "amount": numeric_amount,
+-            "currency": currency,
+-            "status": "created",
+-        }
+-        self.payments[payment["id"]] = payment
+-        self._send_json(201, payment)
++        idempotency_key = self.headers.get("Idempotency-Key")
++        
++        with self.lock:
++            if idempotency_key:
++                entry = self.idempotency_map.get(idempotency_key)
++                if entry:
++                    if entry["request_body"] == payload:
++                        self._send_json(201, entry["response"])
++                    else:
++                        self._send_json(409, {"error": "idempotency key reused with different body"})
++                    return
++
++            payment = {
++                "id": str(uuid4()),
++                "amount": numeric_amount,
++                "currency": currency,
++                "status": "created",
++            }
++            self.payments[payment["id"]] = payment
++            
++            if idempotency_key:
++                self.idempotency_map[idempotency_key] = {
++                    "request_body": payload,
++                    "response": payment
++                }
++                
++            self._send_json(201, payment)
+ 
+     def do_GET(self):
+         payment_match = self.payment_path.fullmatch(urlsplit(self.path).path)
+@@ -116,4 +138,4 @@ if __name__ == "__main__":
+     except KeyboardInterrupt:
+         pass
+     finally:
+-        server.server_close()
++        server.server_close()
+\ No newline at end of file

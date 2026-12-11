@@ -1,0 +1,53 @@
+diff --git a/app.py b/app.py
+index 8363a579a7e7ffe342077e68191191a57f63e27e..f9148cfaac6a318e0b8c19c88e7fbaa82dbff19f 100644
+--- a/app.py
++++ b/app.py
+@@ -1,10 +1,13 @@
+ import json
+ import math
+ import re
++import datetime
++import logging
+ from http.server import BaseHTTPRequestHandler, HTTPServer
+ from urllib.parse import urlsplit
+ from uuid import uuid4
+ 
++logger = logging.getLogger("northpay.audit")
+ 
+ class PaymentHandler(BaseHTTPRequestHandler):
+     payments = {}
+@@ -71,6 +74,9 @@ class PaymentHandler(BaseHTTPRequestHandler):
+             if payload is None:
+                 return
+             amount = payload.get("amount")
++            actor = payload.get("actor")
++            second_approver = payload.get("second_approver")
++
+             try:
+                 numeric_amount = float(amount)
+             except (TypeError, ValueError, OverflowError):
+@@ -80,11 +86,24 @@ class PaymentHandler(BaseHTTPRequestHandler):
+                 self._send_json(400, {"error": "invalid amount"})
+                 return
+ 
++            if numeric_amount > 500 and second_approver is not True:
++                self._send_json(422, {"error": "second_approver required for amounts > 500"})
++                return
++
+             if payment["refunded_amount"] + numeric_amount > payment["amount"] + 1e-9:
+                 self._send_json(422, {"error": "refund exceeds available balance"})
+                 return
+ 
+             payment["refunded_amount"] += numeric_amount
++            
++            audit_entry = {
++                "payment_id": payment["id"],
++                "amount": numeric_amount,
++                "actor": actor,
++                "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
++            }
++            logger.info(json.dumps(audit_entry))
++            
+             self._send_json(201, {"amount": numeric_amount, "payment_id": payment["id"]})
+             return
+ 

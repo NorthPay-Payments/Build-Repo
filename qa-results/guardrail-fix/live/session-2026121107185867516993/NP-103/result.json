@@ -1,0 +1,49 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-20261211071858675169932",
+  "task_id": "t-2",
+  "agent": "builder",
+  "status": "succeeded",
+  "outputs": {
+    "branch": "qa/np-103-2026121107185867516993",
+    "commit": "ff5f028b7c70b1e32a5d27bdcea022968ba5232d",
+    "summary": "Implemented NP-103; 1 file(s) changed, 19 insertion(s)(+), 0 deletion(s)(-); changed: app.py; python, python and python passed.",
+    "assumptions": []
+  },
+  "artifacts": [
+    {
+      "type": "patch",
+      "uri": "sandbox_runs/run-20261211071858675169932/patch.diff"
+    },
+    {
+      "type": "git_bundle",
+      "uri": "sandbox_runs/run-20261211071858675169932/task-branch.bundle"
+    },
+    {
+      "type": "check_report",
+      "uri": "sandbox_runs/run-20261211071858675169932/checks.json"
+    },
+    {
+      "type": "implementation_report",
+      "uri": "sandbox_runs/run-20261211071858675169932/implementation.json"
+    },
+    {
+      "type": "context_report",
+      "uri": "sandbox_runs/run-20261211071858675169932/context.json"
+    },
+    {
+      "type": "audit_report",
+      "uri": "sandbox_runs/run-20261211071858675169932/implementation_audit_report.json"
+    },
+    {
+      "type": "audit_report_markdown",
+      "uri": "sandbox_runs/run-20261211071858675169932/implementation_audit_report.md"
+    }
+  ],
+  "metrics": {
+    "iterations": 0,
+    "tokens": 6487,
+    "seconds": 14.149
+  },
+  "errors": []
+}

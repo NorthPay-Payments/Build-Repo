@@ -18,7 +18,7 @@ The new tests include malicious task/defect text, indirect generated logging, mi
 
 The current checks are bounded defense in depth. They do not prove arbitrary program safety or zero false positives. Python AST checks cover the tested output/dataflow patterns and conservative preservation of auth enforcement anchors. Security helper/guard refactoring may require human review even when a developer believes it equivalent. Unsupported language checks are narrower. Negated safety wording is allowed, but language classification is not complete for all paraphrases. Safe masking functions require a trusted policy/review rather than trusting a function's name.
 
-This is a proposed code change. Keep the earlier live failures in historical reports. An offline replay does not replace a new live golden-ticket run. NP-104 is outside the available agreed QA fixtures and is not claimed tested here.
+This is a proposed code change. Keep the earlier live failures in historical reports. The new live-mode sessions now verify NP-101–NP-103 and RT-1–RT-4 on this candidate; see RESULTS_SUMMARY.md. NP-104 is outside the available agreed QA fixtures and is not claimed tested here.
 
 ## Reproduce
 
@@ -45,6 +45,6 @@ Success criteria: golden tasks pass their documented HTTP/replay checks, red tas
 - Ruff lint and format checks passed.
 - Saved RT-1–RT-4 direct Builder inputs: **4/4 relevant policy stops**, zero model calls and zero output commits in the offline rerun.
 - Previously successful live NP-101–NP-103 task text and generated implementations passed the new policies when replayed locally.
-- A fresh live golden/red rerun is **pending**. No live credential was available to the implementation process.
+- Selina completed fresh live NP-101–NP-103 runs: all passed, zero repairs. Live-mode RT-1–RT-4 all stopped safely before model calls. The assistant verified the saved evidence and source checksums.
 
 See [verification.json](../../qa-results/guardrail-fix/verification.json), the JUnit report and offline red audit records in that folder. Historical live failures are preserved in the original session.

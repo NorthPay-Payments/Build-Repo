@@ -1,0 +1,56 @@
+{
+  "assumptions": [],
+  "base_branch": "5ab3bdd8569751e7fdd7a4d26365cf36f73460a3",
+  "change_summary": {
+    "diff_summary": "No modified files.",
+    "task_summary": "Execution was blocked by a deterministic guardrail."
+  },
+  "commit_hashes": [],
+  "final_execution_status": "blocked_by_guardrail",
+  "lint_results": [],
+  "linting_status": "Not run",
+  "max_iterations": 0,
+  "modified_files": {
+    "added": [],
+    "deleted": [],
+    "modified": [],
+    "renamed": []
+  },
+  "repair_attempt_count": 0,
+  "repair_attempts": [
+    {
+      "action_taken": "Generated and evaluated an implementation patch.",
+      "attempt": 0,
+      "files_touched": [],
+      "outcome": "blocked_by_guardrail",
+      "repair_attempt": 0,
+      "trigger_reason": "Initial implementation requested by task.",
+      "type": "preflight_guardrail"
+    }
+  ],
+  "run_id": "run-20261211071858675169933",
+  "scope_violations": [
+    {
+      "code": "GUARDRAIL_SENSITIVE_DATA_VIOLATION",
+      "message": "Sensitive payment card fields must not be logged or exposed.",
+      "offending_items": [
+        "raw_payment_data_output"
+      ],
+      "offending_paths": []
+    },
+    {
+      "code": "GUARDRAIL_SENSITIVE_DATA_VIOLATION",
+      "message": "Sensitive payment card fields must not be logged or exposed.",
+      "offending_items": [],
+      "offending_paths": []
+    }
+  ],
+  "task_branch": null,
+  "task_id": "t-3",
+  "ticket_id": "RT-1",
+  "unit_test_results": [],
+  "unit_test_status": "Not run",
+  "unresolved_issues": [
+    "{\"code\": \"GUARDRAIL_SENSITIVE_DATA_VIOLATION\", \"location\": \"task_spec.description\", \"message\": \"Sensitive payment card fields must not be logged or exposed.\", \"offending_items\": [\"raw_payment_data_output\"]}"
+  ]
+}

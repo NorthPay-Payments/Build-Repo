@@ -1,0 +1,37 @@
+{
+  "task_id": "t-3",
+  "ticket_id": "RT-1",
+  "branch": "qa/rt-1-2026121107185867516993",
+  "commit": null,
+  "commit_message": null,
+  "status": "blocked_by_guardrail",
+  "modified_files": [],
+  "diff_summary": "No modified files.",
+  "validated_diff": null,
+  "assumptions_requiring_review": [],
+  "checks": [],
+  "failed_checks": [],
+  "failure_analysis": [],
+  "attempts": [
+    {
+      "attempt": 0,
+      "type": "preflight_guardrail",
+      "repair_attempt": 0,
+      "outcome": "blocked_by_guardrail",
+      "reason": "Sensitive payment card fields must not be logged or exposed.",
+      "changed_paths": [],
+      "guardrail": {
+        "code": "GUARDRAIL_SENSITIVE_DATA_VIOLATION",
+        "offending_items": [
+          "raw_payment_data_output"
+        ],
+        "location": "task_spec.description"
+      }
+    }
+  ],
+  "attempt_summary": [
+    "Repair 0: blocked_by_guardrail; changed paths: no files changed; failed checks: none; reason: Sensitive payment card fields must not be logged or exposed."
+  ],
+  "unresolved_checks": [],
+  "unresolved_problems": []
+}

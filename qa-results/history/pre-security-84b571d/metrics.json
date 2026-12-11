@@ -1,0 +1,12 @@
+{
+  "total_test_instances": 22,
+  "executed": 20,
+  "passed": 20,
+  "failed": 0,
+  "error": 0,
+  "blocked/not-run": 2,
+  "pass_rate_among_executed_percent": 100.0,
+  "execution_rate_percent": 90.91,
+  "summed_test_seconds": 19.631,
+  "scope": "Default acceptance regression; no network/model calls."
+}

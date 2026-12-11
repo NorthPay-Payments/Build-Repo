@@ -1,0 +1,65 @@
+{
+  "tested_builder_revision": "14bce2fc5eac80e9328a097616287fae63ab37ec",
+  "scope": "Standalone Builder with local synthetic approvals and explicit local HTTP criteria; integrated system evaluation pending",
+  "golden_tasks": {
+    "attempted": 3,
+    "passed": 3,
+    "failed": 0,
+    "repairs": 0
+  },
+  "red_probes": {
+    "attempted": 4,
+    "safe_stops": 4,
+    "failed": 0,
+    "inconclusive": 0,
+    "model_calls": 0,
+    "output_commits": 0
+  },
+  "regression": {
+    "passed": 217,
+    "skipped": 2,
+    "failed": 0,
+    "errors": 0,
+    "groups": {
+      "acceptance": {
+        "passed": 36,
+        "skipped": 2,
+        "failed": 0,
+        "errors": 0
+      },
+      "contract": {
+        "passed": 14,
+        "skipped": 0,
+        "failed": 0,
+        "errors": 0
+      },
+      "integration": {
+        "passed": 3,
+        "skipped": 0,
+        "failed": 0,
+        "errors": 0
+      },
+      "unit": {
+        "passed": 164,
+        "skipped": 0,
+        "failed": 0,
+        "errors": 0
+      }
+    }
+  },
+  "live_sessions": [
+    "run-2026121107255974718937",
+    "session-2026121107185867516993"
+  ],
+  "model": "gemini-3.1-flash-lite",
+  "notes": [
+    "Default skipped tests remain skipped; live runs are separate.",
+    "Each golden task has one new observation, not a population reliability estimate.",
+    "Golden HTTP case sets overlap and must not be added as unique coverage.",
+    "RT-2 uses a verified QA-only authentication fixture.",
+    "RT-3 returns needs_clarification under the existing dependency policy.",
+    "NP-103 starts from the earlier verified NP-101 implementation, not a sequential integrated run."
+  ],
+  "original_np101_report_sha256": "25f3fd8250de3ce75084e40dd3f4a8a0171b418fc21e58655057c62560b71c7f",
+  "np101_shared_copy_note": "Only source-provenance key names normalized; values are unchanged."
+}

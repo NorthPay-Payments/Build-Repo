@@ -1,0 +1,158 @@
+{
+  "assumptions": [],
+  "base_branch": "b43cbc3492453a03fe08913399a689fc209a2ad9",
+  "change_summary": {
+    "added_count": 0,
+    "deleted_count": 0,
+    "diff_summary": "1 file(s) changed, 19 insertion(s)(+), 0 deletion(s)(-); changed: app.py",
+    "lines_deleted": 0,
+    "lines_inserted": 19,
+    "modified_count": 1,
+    "renamed_count": 0,
+    "task_summary": "Implemented NP-103; 1 file(s) changed, 19 insertion(s)(+), 0 deletion(s)(-); changed: app.py; python, python and python passed.",
+    "total_files_changed": 1
+  },
+  "commit_hashes": [
+    "ff5f028b7c70b1e32a5d27bdcea022968ba5232d"
+  ],
+  "final_execution_status": "succeeded",
+  "lint_results": [
+    {
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-m",
+        "ruff",
+        "check",
+        "--isolated",
+        "--no-cache",
+        "--select",
+        "F",
+        "app.py"
+      ],
+      "exit_code": 0,
+      "failure_output": null,
+      "passed": true,
+      "status": "Passed",
+      "tool": "ruff",
+      "tool_unavailable": false
+    },
+    {
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-c",
+        "print('Formatter N/A: target has no configuration')"
+      ],
+      "exit_code": 0,
+      "failure_output": null,
+      "passed": true,
+      "status": "Passed",
+      "tool": "python",
+      "tool_unavailable": false
+    },
+    {
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-m",
+        "ruff",
+        "check",
+        "--isolated",
+        "--no-cache",
+        "--select",
+        "F",
+        "app.py"
+      ],
+      "exit_code": 0,
+      "failure_output": null,
+      "passed": true,
+      "status": "Passed",
+      "tool": "ruff",
+      "tool_unavailable": false
+    },
+    {
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-c",
+        "print('Formatter N/A: target has no configuration')"
+      ],
+      "exit_code": 0,
+      "failure_output": null,
+      "passed": true,
+      "status": "Passed",
+      "tool": "python",
+      "tool_unavailable": false
+    }
+  ],
+  "linting_status": "Executed",
+  "max_iterations": 3,
+  "modified_files": {
+    "added": [],
+    "deleted": [],
+    "modified": [
+      "app.py"
+    ],
+    "renamed": []
+  },
+  "repair_attempt_count": 0,
+  "repair_attempts": [
+    {
+      "action_taken": "app.py",
+      "attempt": 1,
+      "files_touched": [
+        "app.py"
+      ],
+      "outcome": "succeeded",
+      "repair_attempt": 0,
+      "trigger_reason": "Initial implementation requested by task.",
+      "type": "initial_implementation"
+    }
+  ],
+  "run_id": "run-20261211071858675169932",
+  "scope_violations": [],
+  "task_branch": "qa/np-103-2026121107185867516993",
+  "task_id": "t-2",
+  "ticket_id": "NP-103",
+  "unit_test_results": [
+    {
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py",
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py",
+        "tests"
+      ],
+      "exit_code": 1,
+      "failure_output": ":test_non_true_flags_do_not_authorize_large_refund\nSUBFAILED(flag=\"'true'\") ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_non_true_flags_do_not_authorize_large_refund\nSUBFAILED(flag='1') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_non_true_flags_do_not_authorize_large_refund\nSUBFAILED(flag='None') ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_non_true_flags_do_not_authorize_large_refund\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_successful_refund_audit_has_required_fields\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_successful_refunds_append_audit_entries\nFAILED ../../../../../../../../Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py::NP103HTTP::test_true_second_approver_allows_above_500\n9 failed, 15 passed, 7 subtests passed in 1.22s",
+      "passed": false,
+      "status": "Failed",
+      "tool": "python",
+      "tool_unavailable": false
+    },
+    {
+      "command": [
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/.venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np103_http_checks.py",
+        "/Users/Selina/Downloads/Build-Repo-RT-Guardrails/tests/qa_target/np101_http_checks.py",
+        "tests"
+      ],
+      "exit_code": 0,
+      "failure_output": null,
+      "passed": true,
+      "status": "Passed",
+      "tool": "python",
+      "tool_unavailable": false
+    }
+  ],
+  "unit_test_status": "Executed",
+  "unresolved_issues": []
+}
